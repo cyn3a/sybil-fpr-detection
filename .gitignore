@@ -1,0 +1,26 @@
+# Secrets and local configuration
+config.yaml
+.env
+
+# Collected data and outputs - reproduced by the pipeline, not committed
+data/
+*.parquet
+*.parquet.tmp
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.venv/
+venv/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Notebooks - keep the sources clean, outputs are regenerated
+.ipynb_checkpoints/
+
+# OS
+.DS_Store

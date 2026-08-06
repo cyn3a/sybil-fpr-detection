@@ -1,0 +1,37 @@
+# Copy to config.yaml and fill in. config.yaml is gitignored.
+# Every field can also come from the environment, which wins over this file:
+#   ETHERSCAN_KEY, GITHUB_TOKEN, SYBILFPR_BASE, SYBILFPR_CHAIN_ID,
+#   SYBILFPR_RPC_URL, SYBILFPR_REGISTRY
+
+# Where collected data and results live. On Colab, point this at Drive so a
+# disconnect never loses hours of collection.
+base: data
+
+# 100 = Gnosis, 8453 = Base, 1 = Ethereum.
+# Verify which chain hosts the most Olas agent instances before committing to
+# one - notebook 01 counts services on each.
+chain_id: 100
+rpc_url: https://rpc.gnosischain.com
+
+# One Etherscan V2 key works across every chain via the chainid parameter.
+etherscan_key: ""
+
+# Fine-grained personal access token. No scopes needed for a public repo; it
+# lifts the GitHub limit from 60 to 5,000 requests an hour.
+github_token: ""
+
+# The Olas service registry. DO NOT paste an address you have not verified
+# yourself - open a service on registry.olas.network and follow the link to the
+# block explorer, then cross-check the deployment addresses in
+# valory-xyz/autonolas-registries.
+registry_address: ""
+
+# Deliberately below the documented free-tier ceiling. Network jitter turns
+# "5 per second" into 6 often enough to get you banned; the headroom costs an
+# hour, a ban costs a day.
+calls_per_sec: 3
+
+# Chains searched, in order, for the malicious set's funding. Hop sybils were
+# active on L1 and its rollups, so an address unfunded on Ethereum may have been
+# funded on Arbitrum or Optimism.
+hop_chains: [1, 42161, 10]
