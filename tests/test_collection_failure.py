@@ -203,3 +203,96 @@ def test_an_empty_table_is_still_allowed():
     empty = pd.DataFrame(columns=["address", "first_funder", "first_funded_ts"])
     assert heuristics.build_funding_clusters(empty) == {}
     assert funders.coverage_report(empty)["coverage"] == 0.0
+
+
+# ------------------------------------------------------ 4. concurrency
+
+
+def test_parallel_collection_returns_the_same_rows_as_sequential(tmp_path):
+    """Ordering differs; content must not."""
+    def fetch(address):
+        return {"address": address, "first_funder": f"f{address}"}
+
+    items = [f"0x{i}" for i in range(200)]
+    seq = resumable_map(items, fetch, tmp_path / "seq.parquet", workers=1)
+    par = resumable_map(items, fetch, tmp_path / "par.parquet", workers=8)
+
+    assert len(par) == len(seq) == 200
+    assert (
+        par.sort_values("address").reset_index(drop=True).equals(
+            seq.sort_values("address").reset_index(drop=True)
+        )
+    )
+
+
+def test_parallel_collection_overlaps_latency(tmp_path):
+    """The point of the exercise: wall-clock should drop roughly linearly.
+
+    Each fetch sleeps, standing in for a network round trip. Eight workers
+    should finish far faster than one - if they do not, the work is being
+    serialised somewhere it should not be.
+    """
+    import time
+
+    def slow(address):
+        time.sleep(0.02)
+        return {"address": address, "first_funder": "0xf"}
+
+    items = [f"0x{i}" for i in range(64)]
+
+    start = time.perf_counter()
+    resumable_map(items, slow, tmp_path / "one.parquet", workers=1)
+    sequential = time.perf_counter() - start
+
+    start = time.perf_counter()
+    resumable_map(items, slow, tmp_path / "many.parquet", workers=8)
+    parallel = time.perf_counter() - start
+
+    assert parallel < sequential / 3
+
+
+def test_the_shared_rate_limiter_still_caps_parallel_workers():
+    """Concurrency must not become a way to exceed the API's ceiling."""
+    import time
+    from concurrent.futures import ThreadPoolExecutor
+
+    from sybilfpr.ratelimit import RateLimiter
+
+    limiter = RateLimiter(per_sec=10)
+    start = time.perf_counter()
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        list(pool.map(lambda _: limiter.wait(), range(40)))
+    elapsed = time.perf_counter() - start
+
+    # 40 calls at 10/sec cannot legitimately finish in under ~3 seconds.
+    assert elapsed >= 2.9
+
+
+def test_parallel_collection_still_aborts_on_systematic_failure(tmp_path):
+    with pytest.raises(CollectionAborted):
+        resumable_map(
+            [f"0x{i}" for i in range(500)],
+            all_failing,
+            tmp_path / "out.parquet",
+            workers=8,
+            abort_after_consecutive_errors=25,
+        )
+
+
+def test_parallel_collection_checkpoints_and_resumes(tmp_path):
+    path = tmp_path / "out.parquet"
+    resumable_map(
+        [f"0x{i}" for i in range(100)],
+        lambda a: {"address": a, "first_funder": "0xf"},
+        path,
+        workers=8,
+    )
+    attempts = []
+    resumable_map(
+        [f"0x{i}" for i in range(120)],
+        lambda a: attempts.append(a) or {"address": a, "first_funder": "0xf"},
+        path,
+        workers=8,
+    )
+    assert len(attempts) == 20
+    assert len(load_progress(path)) == 120

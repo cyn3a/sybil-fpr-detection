@@ -10,6 +10,8 @@ counter tracks work actually done in this run.
 from __future__ import annotations
 
 import json
+from collections import deque
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 from typing import Any, Callable, Iterable, Sequence
 
@@ -77,6 +79,7 @@ def resumable_map(
     on_error: str = "record",
     retry_errors: bool = True,
     abort_after_consecutive_errors: int | None = 25,
+    workers: int = 1,
 ) -> pd.DataFrame:
     """Apply ``fetch`` to every item, skipping work already on disk.
 
@@ -104,6 +107,12 @@ def resumable_map(
         unsupported chain - fails on every item, and grinding through thousands
         of addresses at the full retry-and-backoff cost turns a 15-second
         diagnosis into a day of wasted wall-clock. ``None`` disables the guard.
+    workers
+        Concurrent fetches. Collection is latency-bound - several sequential
+        round trips per address - so one thread leaves most of the permitted
+        call rate unused. The rate limiter is shared and thread-safe, so raising
+        this speeds up the run without exceeding the API's ceiling. Results
+        arrive out of order, which is irrelevant because rows are keyed.
 
     Returns
     -------
@@ -125,35 +134,35 @@ def resumable_map(
         already = set()
 
     todo = [i for i in items if i not in already]
-    iterator = progress(todo) if progress else todo
+
+    results = (
+        _run_sequential(todo, fetch, key, on_error, rows, path, progress)
+        if workers <= 1
+        else _run_parallel(todo, fetch, key, on_error, rows, path, progress, workers)
+    )
 
     completed = 0
-    consecutive_errors = 0
+    recent: deque[bool] = deque(maxlen=abort_after_consecutive_errors or 1)
     last_error = ""
-    for item in iterator:
-        try:
-            row = fetch(item)
-            consecutive_errors = 0
-        except Exception as exc:  # noqa: BLE001 - collection must be resilient
-            if on_error == "raise":
-                save_progress(rows, path)
-                raise
-            last_error = str(exc)
-            row = {key: item, "error": last_error}
-            consecutive_errors += 1
+    for row, error in results:
         rows.append(row)
+        recent.append(error is not None)
+        if error is not None:
+            last_error = error
         completed += 1
         if checkpoint_every and completed % checkpoint_every == 0:
             save_progress(rows, path)
 
         if (
             abort_after_consecutive_errors
-            and consecutive_errors >= abort_after_consecutive_errors
+            and len(recent) == abort_after_consecutive_errors
+            and all(recent)
         ):
+            results.close()
             save_progress(rows, path)
             raise CollectionAborted(
-                f"aborting: {consecutive_errors} consecutive failures, so this is "
-                f"a systematic problem rather than bad luck.\n"
+                f"aborting: the last {abort_after_consecutive_errors} items all "
+                f"failed, so this is a systematic problem rather than bad luck.\n"
                 f"Last error: {last_error}\n"
                 f"Progress saved to {path}; fix the cause and re-run the same "
                 f"command - failed rows are retried automatically."
@@ -161,6 +170,55 @@ def resumable_map(
 
     save_progress(rows, path)
     return pd.DataFrame(rows)
+
+
+def _wrap(fetch, item, key, on_error):
+    """Run one fetch, returning ``(row, error_text_or_None)``."""
+    try:
+        return fetch(item), None
+    except Exception as exc:  # noqa: BLE001 - collection must be resilient
+        if on_error == "raise":
+            raise
+        return {key: item, "error": str(exc)}, str(exc)
+
+
+def _run_sequential(todo, fetch, key, on_error, rows, path, progress):
+    iterator = progress(todo) if progress else todo
+    for item in iterator:
+        try:
+            yield _wrap(fetch, item, key, on_error)
+        except Exception:
+            save_progress(rows, path)
+            raise
+
+
+def _run_parallel(todo, fetch, key, on_error, rows, path, progress, workers):
+    """Fetch concurrently, sharing one rate limiter.
+
+    This stage is latency-bound, not rate-limited: each address costs several
+    sequential HTTP round trips, so a single-threaded loop leaves most of the
+    permitted call budget unused. Workers overlap the waiting; the limiter -
+    which is thread-safe - still caps the aggregate call rate.
+    """
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        futures = {pool.submit(_wrap, fetch, item, key, on_error): item for item in todo}
+        try:
+            stream = as_completed(futures)
+            if progress:
+                stream = progress(stream)
+            for future in stream:
+                try:
+                    yield future.result()
+                except Exception:
+                    for pending in futures:
+                        pending.cancel()
+                    save_progress(rows, path)
+                    raise
+        except GeneratorExit:
+            # The consumer aborted; drop the queued work rather than waiting it out.
+            for pending in futures:
+                pending.cancel()
+            raise
 
 
 def write_json(obj: Any, path: str | Path) -> Path:

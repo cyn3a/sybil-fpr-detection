@@ -26,10 +26,15 @@ github_token: ""
 # valory-xyz/autonolas-registries.
 registry_address: ""
 
-# Deliberately below the documented free-tier ceiling. Network jitter turns
-# "5 per second" into 6 often enough to get you banned; the headroom costs an
-# hour, a ban costs a day.
-calls_per_sec: 3
+# The free tier allows 5 calls/sec. 4 keeps a little headroom for jitter while
+# leaving the limiter, rather than network latency, as the binding constraint.
+#
+# Collection is latency-bound: each address costs several sequential round trips,
+# so a single worker achieves barely 1 call/sec however high this is set. Use
+# `--workers` (default 8) on `funding` and `hop-funding` to overlap the waiting.
+# The limiter is shared across workers and caps the aggregate rate, so raising
+# concurrency cannot exceed this number.
+calls_per_sec: 4
 
 # Chains searched, in order, for the malicious set's funding. Hop sybils were
 # active on L1 and its rollups, so an address unfunded on Ethereum may have been

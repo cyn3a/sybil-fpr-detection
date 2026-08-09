@@ -21,6 +21,10 @@ from typing import Any
 
 from .config import Config
 
+# Enough to overlap network latency, few enough that the shared rate limiter
+# stays the binding constraint rather than the API's concurrency tolerance.
+DEFAULT_WORKERS = 8
+
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
@@ -45,11 +49,17 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser("funding", help="first funder + activity for benign addresses")
     p.add_argument("--no-activity", action="store_true")
+    p.add_argument("--workers", type=int, default=DEFAULT_WORKERS,
+                   help="concurrent fetches; collection is latency-bound, so "
+                        "this is the main speed lever")
 
     sub.add_parser("hop", help="extract the adjudicated malicious set from GitHub")
 
     p = sub.add_parser("hop-funding", help="first funder for the malicious set")
     p.add_argument("--no-activity", action="store_true")
+    p.add_argument("--workers", type=int, default=DEFAULT_WORKERS,
+                   help="concurrent fetches; collection is latency-bound, so "
+                        "this is the main speed lever")
 
     p = sub.add_parser("analyze", help="taxonomy, heuristics, FPR, controls")
     p.add_argument("-k", type=int, default=5, help="cluster-size threshold")
@@ -111,11 +121,15 @@ def main(argv: list[str] | None = None) -> int:
     elif command == "benign":
         pipeline.stage_benign(config)
     elif command == "funding":
-        pipeline.stage_funding(config, include_activity=not args.no_activity)
+        pipeline.stage_funding(
+            config, include_activity=not args.no_activity, workers=args.workers
+        )
     elif command == "hop":
         pipeline.stage_hop(config)
     elif command == "hop-funding":
-        pipeline.stage_hop_funding(config, include_activity=not args.no_activity)
+        pipeline.stage_hop_funding(
+            config, include_activity=not args.no_activity, workers=args.workers
+        )
     elif command == "analyze":
         pipeline.stage_analyze(
             config, k=args.k, n_boot=args.n_boot, size_basis=args.size_basis

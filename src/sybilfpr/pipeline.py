@@ -180,7 +180,9 @@ def stage_benign(config: Config, min_fleet_size: int = 2) -> dict[str, Any]:
 # ------------------------------------------------------------------- funding
 
 
-def stage_funding(config: Config, include_activity: bool = True) -> dict[str, Any]:
+def stage_funding(
+    config: Config, include_activity: bool = True, workers: int = 1
+) -> dict[str, Any]:
     """First funder and behaviour for every benign address (Part 4).
 
     All 1,862 registry addresses, not just the fleet ones — the solo agents are
@@ -200,6 +202,7 @@ def stage_funding(config: Config, include_activity: bool = True) -> dict[str, An
         fetch_funder,
         config.raw("first_funders.parquet"),
         progress=_bar("first funders"),
+        workers=workers,
     )
 
     if include_activity:
@@ -208,6 +211,7 @@ def stage_funding(config: Config, include_activity: bool = True) -> dict[str, An
             explorer.activity_summary,
             config.raw("activity.parquet"),
             progress=_bar("activity"),
+            workers=workers,
         )
 
     coverage = funders.coverage_report(first_funders)
@@ -262,7 +266,9 @@ def stage_hop(config: Config) -> dict[str, Any]:
     return summary
 
 
-def stage_hop_funding(config: Config, include_activity: bool = True) -> dict[str, Any]:
+def stage_hop_funding(
+    config: Config, include_activity: bool = True, workers: int = 1
+) -> dict[str, Any]:
     """First funder for the malicious set, across L1 and rollups (Change 7)."""
     config.require("etherscan_key")
     malicious = read_parquet_or_die(config.processed("malicious_set.parquet"), "hop")
@@ -274,6 +280,7 @@ def stage_hop_funding(config: Config, include_activity: bool = True) -> dict[str
         lambda a: explorer.first_inbound_multichain(a, chains),
         config.raw("hop_first_funders.parquet"),
         progress=_bar("hop funders"),
+        workers=workers,
     )
 
     if include_activity:
@@ -283,6 +290,7 @@ def stage_hop_funding(config: Config, include_activity: bool = True) -> dict[str
             lambda a: explorer.activity_summary(a, chain_id=primary),
             config.raw("hop_activity.parquet"),
             progress=_bar("hop activity"),
+            workers=workers,
         )
 
     summary = funders.coverage_report(rows)

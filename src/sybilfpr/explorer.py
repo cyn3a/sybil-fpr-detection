@@ -19,6 +19,7 @@ Two things in here are load-bearing for the whole paper:
 from __future__ import annotations
 
 import json
+import threading
 import time
 from dataclasses import dataclass
 from typing import Any, Iterable
@@ -38,6 +39,9 @@ _THROTTLE_MARKERS = (
     "too many requests",
 )
 _EMPTY_MARKERS = ("no transactions found", "no records found")
+
+# Records requested on the first page when hunting for the earliest funding.
+_FIRST_PAGE = 100
 
 # Conditions no amount of waiting will fix. Retrying these five times with
 # exponential backoff costs ~31 seconds per address and changes nothing - it is
@@ -99,9 +103,24 @@ class Explorer:
     ):
         self.config = config
         self.limiter = limiter or RateLimiter(config.calls_per_sec)
-        self.session = session or requests.Session()
         self.max_retries = max_retries
         self.stats = ExplorerStats()
+        # One session per thread. requests.Session is not documented as
+        # thread-safe, and this stage is latency-bound, so it is driven by a
+        # pool of workers sharing the (thread-safe) rate limiter. An explicitly
+        # supplied session is used as-is, which is what the tests rely on.
+        self._explicit_session = session
+        self._local = threading.local()
+
+    @property
+    def session(self) -> requests.Session:
+        if self._explicit_session is not None:
+            return self._explicit_session
+        session = getattr(self._local, "session", None)
+        if session is None:
+            session = requests.Session()
+            self._local.session = session
+        return session
 
     # ------------------------------------------------------------------ core
 
@@ -211,15 +230,20 @@ class Explorer:
         candidates: list[tuple[int, str]] = []
 
         for action in ("txlist", "txlistinternal"):
-            try:
+            # Only the earliest inbound transfer is wanted, so ask for a bounded
+            # first page rather than the whole history. A farmer with thousands
+            # of transactions otherwise ships megabytes of JSON per call, and
+            # this stage is latency-bound already. Falls back to a full scan on
+            # the rare address whose first hundred records are all outbound.
+            txs = self._account(
+                action, address, chainid=chain_id, page=1, offset=_FIRST_PAGE
+            )
+            found = _earliest_inbound(txs, address)
+            if found is None and len(txs) >= _FIRST_PAGE:
                 txs = self._account(action, address, chainid=chain_id)
-            except RateLimitedError:
-                raise
-            for tx in txs:
-                if not _is_inbound_value_transfer(tx, address):
-                    continue
-                candidates.append((int(tx["timeStamp"]), (tx.get("from") or "").lower()))
-                break  # sorted ascending, so the first hit is the earliest
+                found = _earliest_inbound(txs, address)
+            if found is not None:
+                candidates.append(found)
 
         if not candidates:
             return None, None
@@ -344,6 +368,14 @@ class Explorer:
             }
 
         return summarize_transactions(address, txs, internal)
+
+
+def _earliest_inbound(txs: list[dict], address: str) -> tuple[int, str] | None:
+    """First inbound native-value transfer in an ascending-sorted list."""
+    for tx in txs:
+        if _is_inbound_value_transfer(tx, address):
+            return int(tx["timeStamp"]), (tx.get("from") or "").lower()
+    return None
 
 
 def _is_inbound_value_transfer(tx: dict, address: str) -> bool:

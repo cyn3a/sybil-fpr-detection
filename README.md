@@ -61,8 +61,16 @@ sybilfpr doctor          # what is configured, what has been collected
 ```
 
 Every collection stage is resumable: re-run the same command and it picks up
-where it stopped. `sybilfpr registry` and `sybilfpr funding` are the slow ones
-(~20 minutes each at 3 calls/sec); `hop-funding` is ~3 hours across three chains.
+where it stopped.
+
+**Collection is latency-bound, not rate-limited.** Each address costs several
+sequential HTTP round trips, so one worker achieves roughly 1 call/sec no matter
+what `calls_per_sec` allows. `funding` and `hop-funding` take `--workers`
+(default 8) to overlap that waiting; the rate limiter is shared and thread-safe,
+so the aggregate call rate still respects `calls_per_sec`. On a ~850ms
+round trip this is the difference between ~5 hours and ~35 minutes for the
+malicious set. Narrowing `hop_chains` to the chains your API plan actually
+covers (`sybilfpr chains`) halves it again.
 
 The [notebooks](notebooks/) run the same stages step by step, with the
 checkpoints and go/no-go decisions from the guide inline. They are generated from
