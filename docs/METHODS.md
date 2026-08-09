@@ -248,7 +248,39 @@ quoted as a deployment number.
 
 ---
 
-## 6. The fix
+## 6. The proposed fix, and why this data cannot validate it
+
+### 6.0 The confound, stated first
+
+**Class label and domain label are the same partition.** Every benign address is
+an Olas agent on Gnosis in 2024-25; every malicious one is a Hop farmer on
+Ethereum in 2021-22. Nothing in the data distinguishes "this model detects
+Sybils" from "this model detects which chain and year this is", and no
+re-weighting inside the dataset repairs it - the two labels are collinear by
+construction.
+
+On the collected data a structural-only classifier reaches ~0.99 AUC. That is
+not evidence that structural features detect fraud. `per_feature_auc` shows
+where it comes from: `lifespan_days` alone separates the classes almost
+perfectly, because the two populations were collected from different chains
+three years apart, while `cluster_size` - the only feature that encodes the
+Sybil hypothesis - sits near chance.
+
+`domain_confound_report` runs this check on every `sybilfpr features` invocation
+and prints a verdict before the comparison it qualifies.
+
+**What this means for the paper.** The supervised before/after comparison cannot
+support a causal claim about legitimacy features, and is not reported as one.
+Part 7's heuristic audit is unaffected: it measures how deployed heuristics
+behave on a provably-legitimate population, which needs no positive class at
+all. That audit is the contribution. The economic features are presented as a
+*proposal*, with the reason they cannot be validated here stated plainly - and
+that reason is itself a methodological finding about Sybil-detection benchmarks:
+any cross-domain evaluation of this shape measures the domain gap first.
+
+Validating the proposal needs a positive class from the same chain and window as
+the benign set. No such labelled set exists today; constructing one is the
+obvious follow-on work.
 
 ### 6.1 Why economic features
 
@@ -262,6 +294,10 @@ measure something else: signals cheap for honest fleets and expensive for Sybils
 | Earned revenue | Farmers only spend to qualify; real services get paid |
 | Counterparty growth | Farmers work a fixed target list |
 | Persistence | The defining farmer behaviour is vanishing after the reward |
+
+These remain the right features to reach for. What changed is the claim
+attached to them: they are motivated by Sybil economics, not demonstrated to
+work by the comparison in this repository.
 
 ### 6.2 Circular features are quarantined
 

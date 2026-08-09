@@ -152,3 +152,79 @@ def test_fpr_and_tpr_helpers_agree_with_the_confusion_matrix():
     y_pred = [0, 1, 1, 1, 0]
     assert L.fpr_of(y_true, y_pred) == pytest.approx(2 / 3)
     assert L.tpr_of(y_true, y_pred) == pytest.approx(0.5)
+
+
+# ------------------------------------------------- domain confound
+
+
+def confounded_populations():
+    """Benign and malicious drawn from different chains and eras.
+
+    Structurally identical on the feature that encodes the Sybil hypothesis
+    (cluster_size), but trivially separable on the calendar artefacts - which
+    is the situation the real data is in.
+    """
+    benign = pd.DataFrame(
+        [{"address": f"0xb{i}", "operator": f"0xop{i % 20}"} for i in range(200)]
+    )
+    malicious = pd.DataFrame([{"address": f"0xs{i}"} for i in range(200)])
+    rows = []
+    for address in benign.address:
+        rows.append(
+            {"address": address, "n_tx": 900, "lifespan_days": 21,
+             "n_counterparties": 2, "gap_cv": 0.3, "gap_median": 300.0,
+             "n_inbound_value_tx": 4, "total_in": 2.0, "total_out": 1.0,
+             "counterparty_growth_slope": 0.02}
+        )
+    for address in malicious.address:
+        rows.append(
+            {"address": address, "n_tx": 50, "lifespan_days": 600,
+             "n_counterparties": 3, "gap_cv": 0.3, "gap_median": 90000.0,
+             "n_inbound_value_tx": 0, "total_in": 0.0, "total_out": 1.0,
+             "counterparty_growth_slope": 0.0}
+        )
+    # Same cluster size in both populations: structure does NOT separate them.
+    clusters = {a: {"cluster_size": 30} for a in
+                list(benign.address) + list(malicious.address)}
+    return benign, malicious, pd.DataFrame(rows), clusters
+
+
+def test_per_feature_auc_identifies_the_calendar_artefacts():
+    benign, malicious, activity, clusters = confounded_populations()
+    X, y, _ = L.build_feature_matrix(benign, malicious, activity, clusters, clusters)
+    table = L.per_feature_auc(X, y).set_index("feature")
+
+    # Chain-and-era features separate perfectly...
+    assert table.loc["lifespan_days", "auc"] == pytest.approx(1.0)
+    # ...while the structural signature the heuristics rely on does not.
+    assert table.loc["cluster_size", "auc"] == pytest.approx(0.5)
+
+
+def test_domain_confound_is_reported_when_calendar_features_dominate():
+    """The classifier scoring 0.99 must not be read as a claim about fraud."""
+    benign, malicious, activity, clusters = confounded_populations()
+    X, y, _ = L.build_feature_matrix(benign, malicious, activity, clusters, clusters)
+    report = L.domain_confound_report(X, y)
+
+    assert report["confounded"] is True
+    assert "CONFOUNDED" in report["verdict"]
+    assert report["best_domain_driven_auc"] > 0.85
+    assert report["cluster_size_auc"] == pytest.approx(0.5)
+
+
+def test_no_confound_flagged_when_domains_overlap():
+    """If the populations share a collection window, the comparison stands."""
+    benign, malicious, activity = make_populations(n_ops=8, per_op=6, n_sybils=60)
+    X, y, _ = L.build_feature_matrix(benign, malicious, activity)
+    report = L.domain_confound_report(X, y)
+    assert report["confounded"] is False
+
+
+def test_features_are_labelled_by_family():
+    benign, malicious, activity, clusters = confounded_populations()
+    X, y, _ = L.build_feature_matrix(benign, malicious, activity, clusters, clusters)
+    families = dict(zip(*L.per_feature_auc(X, y)[["feature", "family"]].values.T))
+    assert families["lifespan_days"] == "domain-driven"
+    assert families["cluster_size"] == "structure-of-interest"
+    assert families["revenue_ratio"] == "economic"
+    assert families["is_registered"] == "circular"

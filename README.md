@@ -16,8 +16,9 @@ agent fleets**.
 4. We prove this by testing the detectors against agent fleets that are publicly
    registered, financially bonded, and verifiably operational.
 5. A large share of provably-legitimate agents are flagged as fraudulent.
-6. Economic features — bonded capital, earned revenue, delivered work — separate
-   them where structural features cannot.
+6. Economic features — bonded capital, earned revenue, delivered work — are the
+   place to look for a fix, though validating one needs a positive class from the
+   same chain and window as the benign set, which does not yet exist.
 
 ## Why the ground truth is credible
 
@@ -176,8 +177,13 @@ funding regime.
   set is defined by registry membership. They are reported separately from the
   headline comparison, which rests on the economic features alone.
 - The positive class is airdrop farmers, not agent-economy Sybils, because no
-  labelled agent-economy Sybil set exists. That domain shift is the argument, not
-  an accident — see [docs/METHODS.md](docs/METHODS.md).
+  labelled agent-economy Sybil set exists. That domain shift is the argument for
+  the heuristic audit — but it also means the **supervised** before/after
+  comparison in Part 8 cannot support a causal claim: class label and domain
+  label are the same partition, so a classifier separates chain-and-era before it
+  separates fraud. `sybilfpr features` runs a per-feature diagnostic and says so.
+  The economic features are a proposal, not a validated fix. See
+  [docs/METHODS.md](docs/METHODS.md) §6.0.
 
 ## Layout
 

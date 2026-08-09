@@ -563,9 +563,21 @@ def stage_features(config: Config, k: int = 5) -> dict[str, Any]:
     )
     save_progress(pd.concat([meta, X], axis=1), config.features("feature_matrix.parquet"))
 
+    # --- domain-confound diagnostic, printed BEFORE the comparison it qualifies
+    confound = legitimacy.domain_confound_report(X, y)
+    pd.DataFrame(confound["per_feature_auc"]).to_csv(
+        config.results("per_feature_auc.csv"), index=False
+    )
+    print("\n=== what actually separates the classes (single-feature AUC) ===")
+    print(pd.DataFrame(confound["per_feature_auc"]).to_string(index=False))
+    print(f"\n{confound['verdict']}\n")
+
     comparison = legitimacy.compare_feature_sets(X, y, meta)
     comparison.to_csv(config.results("feature_set_comparison.csv"), index=False)
-    print("\n=== structural vs legitimacy features (operator-grouped CV) ===")
+    print("=== structural vs legitimacy features (operator-grouped CV) ===")
+    if confound["confounded"]:
+        print("   [interpret with the verdict above - these scores are not "
+              "evidence about legitimacy]")
     print(comparison.to_string(index=False))
 
     table = legitimacy.ablation(X, y, meta)
@@ -579,11 +591,20 @@ def stage_features(config: Config, k: int = 5) -> dict[str, Any]:
         "n_malicious": int((y == 1).sum()),
         "comparison": comparison.to_dict("records"),
         "ablation": table.to_dict("records"),
+        "domain_confound": confound,
         "note": (
             "is_registered, has_bond and bond_amount are partly circular: the "
             "benign set is defined by registry membership and only registered "
-            "services can bond. The generalisable claim is the "
-            "'structural + legitimacy' row, which excludes them."
+            "services can bond, so they are excluded from the headline row."
+        ),
+        "interpretation": (
+            "Class label and domain label are the same partition here - every "
+            "benign address is an Olas agent on Gnosis in 2024-25, every "
+            "malicious one a Hop farmer on Ethereum in 2021-22. A supervised "
+            "score therefore cannot separate 'detects Sybils' from 'detects "
+            "which chain and year this is', and no re-weighting inside this "
+            "dataset repairs that. See domain_confound.per_feature_auc for "
+            "which features carry the separation."
         ),
     }
     write_json(out, config.results("features.json"))

@@ -25,6 +25,7 @@ from __future__ import annotations
 
 from typing import Any, Mapping, Sequence
 
+import numpy as np
 import pandas as pd
 from sklearn.ensemble import GradientBoostingClassifier
 from sklearn.metrics import confusion_matrix, roc_auc_score
@@ -258,3 +259,107 @@ def ablation(
             {"removed": col, "FPR": fpr, "TPR": tpr, "delta_FPR": fpr - base_fpr}
         )
     return pd.DataFrame(rows)
+
+# ---------------------------------------------------------- domain confound
+
+# Features whose value is set by *which chain and which year* an address lived
+# on, not by whether its operator was honest. Olas agents are Gnosis, 2024-25,
+# and often still running; Hop farmers are Ethereum, 2021-22, and long dormant.
+# A model given these can separate the classes perfectly while learning nothing
+# about fraud.
+DOMAIN_DRIVEN_COLS = [
+    "lifespan_days",
+    "n_tx",
+    "gap_median",
+    "gap_cv",
+    "n_counterparties",
+]
+
+# The only structural feature that encodes the Sybil hypothesis itself.
+STRUCTURE_OF_INTEREST = ["cluster_size"]
+
+
+def per_feature_auc(X: pd.DataFrame, y: pd.Series) -> pd.DataFrame:
+    """How much each feature separates the classes on its own.
+
+    The diagnostic that makes the confound visible. In this design the class
+    label and the domain label are the same partition - every benign address is
+    an Olas agent on Gnosis, every malicious one a Hop farmer on Ethereum - so a
+    supervised score cannot distinguish "detects Sybils" from "detects which
+    chain and year this is". Nothing fixes that within this data; the honest
+    move is to show *which* features carry the separation.
+
+    A high AUC on ``lifespan_days`` is a statement about the collection window.
+    A near-chance AUC on ``cluster_size`` is the paper's actual finding: the
+    structural signature the heuristics rely on does not separate the classes.
+
+    Reported as distance from chance, so direction does not matter.
+    """
+    rows = []
+    for col in X.columns:
+        values = X[col].replace([np.inf, -np.inf], np.nan).fillna(0.0)
+        if values.nunique() <= 1:
+            auc = 0.5
+        else:
+            try:
+                auc = float(roc_auc_score(y, values))
+            except ValueError:
+                auc = float("nan")
+        family = (
+            "domain-driven"
+            if col in DOMAIN_DRIVEN_COLS
+            else "structure-of-interest"
+            if col in STRUCTURE_OF_INTEREST
+            else "economic"
+            if col in LEGITIMACY_COLS
+            else "circular"
+            if col in CIRCULAR_COLS
+            else "other"
+        )
+        rows.append(
+            {
+                "feature": col,
+                "auc": max(auc, 1 - auc) if auc == auc else auc,
+                "family": family,
+            }
+        )
+    return (
+        pd.DataFrame(rows)
+        .sort_values("auc", ascending=False)
+        .reset_index(drop=True)
+    )
+
+
+def domain_confound_report(X: pd.DataFrame, y: pd.Series) -> dict[str, Any]:
+    """State plainly whether the supervised comparison is interpretable.
+
+    Returns the per-feature evidence plus a verdict. When calendar-and-chain
+    features out-separate ``cluster_size``, the classifier's headline score is
+    an artefact of the domain gap and the Part 8 comparison cannot support a
+    causal claim about legitimacy features.
+    """
+    table = per_feature_auc(X, y)
+    by_feature = dict(zip(table.feature, table.auc))
+
+    domain_best = max(
+        (by_feature[c] for c in DOMAIN_DRIVEN_COLS if c in by_feature), default=float("nan")
+    )
+    structure = by_feature.get("cluster_size", float("nan"))
+
+    confounded = bool(domain_best == domain_best and domain_best > 0.85)
+    return {
+        "per_feature_auc": table.to_dict("records"),
+        "best_domain_driven_auc": domain_best,
+        "cluster_size_auc": structure,
+        "confounded": confounded,
+        "verdict": (
+            "CONFOUNDED: calendar-and-chain features separate the classes on "
+            f"their own (best AUC {domain_best:.3f}), so the supervised "
+            "comparison measures the domain gap, not legitimacy. Report the "
+            "heuristic audit as the result and present the economic features as "
+            "a proposal this data cannot validate."
+            if confounded
+            else "No single domain-driven feature dominates; the supervised "
+            "comparison may be interpretable, but state the domain gap anyway."
+        ),
+    }
