@@ -205,6 +205,7 @@ src/sybilfpr/
   synthetic.py    offline fixtures (never results)
 notebooks/        the six-notebook workflow
 docs/METHODS.md   decisions, deviations, and the objections they answer
+docs/OUTPUTS.md   what every printed number and results file means
 DATASHEET.md      collection window, filters, counts, known gaps
 ```
 
