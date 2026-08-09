@@ -271,6 +271,19 @@ def control_panel(
     return pd.DataFrame(rows)
 
 
+def _funded(df: pd.DataFrame) -> pd.DataFrame:
+    """Rows whose first funder was actually resolved.
+
+    A frame with no ``first_funder`` column has no funding data at all, so
+    nothing is evaluable against a funding-graph heuristic.
+    """
+    if df is None or not len(df):
+        return df
+    if "first_funder" not in df.columns:
+        return df.iloc[0:0]
+    return df[df.first_funder.notna()]
+
+
 def per_heuristic_table(
     benign_detectors: Mapping[str, Any],
     benign: pd.DataFrame,
@@ -279,7 +292,25 @@ def per_heuristic_table(
     group_col: str = "operator",
     n_boot: int = 2000,
 ) -> pd.DataFrame:
-    """FPR (address and operator level), TPR, and CI for every heuristic."""
+    """FPR (address and operator level), TPR, and CI for every heuristic.
+
+    **Coverage-conditional evaluation.** A funding-graph heuristic cannot judge
+    an address whose first funder was never resolved; such an address is
+    unclassifiable, not innocent. Counting it as "not flagged" silently deflates
+    whichever rate its population feeds.
+
+    That matters here because coverage is asymmetric: the Olas set resolves at
+    over 90% while the Hop set, spread across chains an API plan may not cover,
+    can sit near 60%. Scoring the unresolved as clean would depress TPR far more
+    than FPR - flattering the paper's thesis by making the heuristic look worse
+    at catching real Sybils than it is. A reviewer would find that immediately.
+
+    So for ``requires_funding`` detectors both populations are restricted to
+    addresses with resolved funding, and the excluded counts are reported.
+    """
+    benign_funded = _funded(benign)
+    malicious_funded = _funded(malicious) if malicious is not None else None
+
     rows = []
     for name, detector in benign_detectors.items():
         benign_flag = detector.flag_fn()
@@ -288,14 +319,23 @@ def per_heuristic_table(
             if malicious_detectors and name in malicious_detectors
             else None
         )
+
+        needs_funding = getattr(detector, "requires_funding", False)
+        benign_eval = benign_funded if needs_funding else benign
+        malicious_eval = malicious_funded if needs_funding else malicious
+
         row = {"heuristic": name, "params": detector.describe()}
-        row.update(evaluate(benign_flag, benign, malicious_flag, malicious))
+        row["coverage_conditional"] = bool(needs_funding)
+        row["n_benign_excluded"] = int(len(benign) - len(benign_eval))
+        if malicious is not None:
+            row["n_malicious_excluded"] = int(len(malicious) - len(malicious_eval))
+        row.update(evaluate(benign_flag, benign_eval, malicious_flag, malicious_eval))
         boot = bootstrap_from_frame(
-            benign_flag, benign, group_col=group_col, n_boot=n_boot
+            benign_flag, benign_eval, group_col=group_col, n_boot=n_boot
         )
         row["ci_lo"], row["ci_hi"] = boot["lo"], boot["hi"]
         row["n_clusters"] = boot["n_clusters"]
-        if group_col in benign.columns:
-            row.update(operator_fpr(benign_flag, benign, group_col=group_col))
+        if group_col in benign_eval.columns:
+            row.update(operator_fpr(benign_flag, benign_eval, group_col=group_col))
         rows.append(row)
     return pd.DataFrame(rows)

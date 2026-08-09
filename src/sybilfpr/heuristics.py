@@ -30,6 +30,11 @@ class Heuristic(ABC):
     name: str = "heuristic"
     params: dict[str, Any]
 
+    # Does this detector read the funding graph? If so, an address whose funder
+    # could not be resolved is unclassifiable, not innocent - it must be
+    # excluded from the denominator rather than counted as "not flagged".
+    requires_funding: bool = False
+
     @abstractmethod
     def flagged(self) -> set[str]:
         """Addresses this detector accuses."""
@@ -101,6 +106,7 @@ class SharedFunderHeuristic(Heuristic):
     """
 
     name = "shared_funder"
+    requires_funding = True
 
     def __init__(
         self,
@@ -146,6 +152,7 @@ class CoFundingWindowHeuristic(Heuristic):
     """
 
     name = "cofunding_window"
+    requires_funding = True
 
     def __init__(
         self, first_funders: pd.DataFrame, window_hours: float = 24, min_group: int = 5
@@ -292,6 +299,7 @@ class TraceRankHeuristic(Heuristic):
     """
 
     name = "tracerank"
+    requires_funding = True
 
     def __init__(
         self,

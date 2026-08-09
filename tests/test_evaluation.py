@@ -160,3 +160,108 @@ def test_threshold_sweep_covers_every_k():
     assert list(sweep.k) == [2, 3, 4, 5]
     assert sweep.iloc[0].FPR == 1.0
     assert sweep.iloc[-1].FPR == 0.0
+
+
+# ------------------------------- coverage-conditional evaluation
+
+
+class FundingDetector:
+    """A funding-graph heuristic, for the coverage-asymmetry tests."""
+
+    requires_funding = True
+    name = "shared_funder"
+    params = {"k": 5}
+
+    def __init__(self, flagged):
+        self._flagged = set(flagged)
+
+    def flag_fn(self):
+        return lambda a: a in self._flagged
+
+    def describe(self):
+        return "shared_funder(k=5)"
+
+
+class BehaviouralDetector(FundingDetector):
+    requires_funding = False
+    name = "behavioural"
+
+
+def populations(benign_coverage=0.91, malicious_coverage=0.62, seed=0):
+    """Benign resolves well; malicious does not - the real asymmetry."""
+    rng = np.random.default_rng(seed)
+    benign = pd.DataFrame(
+        {
+            "address": [f"b{i}" for i in range(400)],
+            "operator": [f"op{i % 40}" for i in range(400)],
+        }
+    )
+    benign["first_funder"] = [
+        f"f{i % 40}" if rng.random() < benign_coverage else None for i in range(400)
+    ]
+    malicious = pd.DataFrame({"address": [f"s{i}" for i in range(1000)]})
+    malicious["first_funder"] = [
+        f"m{i % 50}" if rng.random() < malicious_coverage else None
+        for i in range(1000)
+    ]
+    return benign, malicious
+
+
+def test_unresolved_addresses_are_excluded_not_counted_as_clean():
+    """An address with no funding data is unclassifiable, not innocent.
+
+    Coverage is asymmetric between the two populations, so scoring the
+    unresolved as clean deflates TPR far more than FPR - making the heuristic
+    look worse at catching Sybils than it is, in the direction that flatters
+    the paper. This test pins the correction.
+    """
+    benign, malicious = populations()
+    funded_b = [a for a, f in zip(benign.address, benign.first_funder) if f]
+    funded_m = [a for a, f in zip(malicious.address, malicious.first_funder) if f]
+    # Flag exactly 80% of the resolvable addresses in each population.
+    flagged = set(funded_b[: int(len(funded_b) * 0.8)]) | set(
+        funded_m[: int(len(funded_m) * 0.8)]
+    )
+
+    table = E.per_heuristic_table(
+        {"shared_funder": FundingDetector(flagged)},
+        benign,
+        {"shared_funder": FundingDetector(flagged)},
+        malicious,
+        n_boot=100,
+    ).iloc[0]
+
+    assert table.TPR == pytest.approx(0.8, abs=0.02)
+    assert table.FPR == pytest.approx(0.8, abs=0.02)
+    assert table.n_malicious_excluded > 300
+    assert table.coverage_conditional
+
+
+def test_a_behavioural_heuristic_keeps_every_address():
+    """Only funding-graph detectors need the restriction."""
+    benign, malicious = populations()
+    table = E.per_heuristic_table(
+        {"behavioural": BehaviouralDetector(set(benign.address))},
+        benign,
+        {"behavioural": BehaviouralDetector(set())},
+        malicious,
+        n_boot=100,
+    ).iloc[0]
+
+    assert not table.coverage_conditional
+    assert table.n_benign == len(benign)
+    assert table.n_malicious == len(malicious)
+    assert table.n_benign_excluded == 0
+
+
+def test_excluded_counts_are_reported_for_transparency():
+    benign, malicious = populations(benign_coverage=1.0, malicious_coverage=0.5)
+    table = E.per_heuristic_table(
+        {"shared_funder": FundingDetector(set())},
+        benign,
+        {"shared_funder": FundingDetector(set())},
+        malicious,
+        n_boot=100,
+    ).iloc[0]
+    assert table.n_benign_excluded == 0
+    assert table.n_malicious_excluded == pytest.approx(500, abs=60)

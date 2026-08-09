@@ -294,7 +294,16 @@ def stage_hop_funding(
         )
 
     summary = funders.coverage_report(rows)
-    summary["chains_queried"] = list(chains)
+    # Report the chains the *data* came from, not the chains this invocation was
+    # configured for. The checkpoint accumulates across runs, so a config edited
+    # between runs would otherwise misreport provenance - and per-chain coverage
+    # is exactly what the datasheet has to state.
+    summary["chains_configured_this_run"] = list(chains)
+    if "chains_searched" in rows.columns:
+        searched = set()
+        for value in rows.chains_searched.dropna():
+            searched.update(int(c) for c in str(value).split(",") if c)
+        summary["chains_searched_in_data"] = sorted(searched)
     summary["explorer_stats"] = explorer.stats.as_dict()
     write_json(summary, config.results("hop_funding_summary.json"))
     print(json.dumps(summary, indent=2))
@@ -400,6 +409,10 @@ def stage_analyze(
         malicious_detectors = heuristics.build_detectors(
             hop_merged, data["hop_activity"], k=k, size_basis=size_basis
         )
+        # Evaluate against the funding-joined frame, not the bare label list:
+        # per_heuristic_table needs first_funder to tell "clean" from
+        # "unresolvable" (see its docstring).
+        malicious = hop_merged
         # Cluster size scales with population size, so compare like with like.
         matched = hop.matched_sample(malicious, n=int(merged.is_fleet.sum()))
         save_progress(matched, config.processed("malicious_matched.parquet"))
