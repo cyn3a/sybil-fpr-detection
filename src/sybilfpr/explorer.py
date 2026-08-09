@@ -39,9 +39,32 @@ _THROTTLE_MARKERS = (
 )
 _EMPTY_MARKERS = ("no transactions found", "no records found")
 
+# Conditions no amount of waiting will fix. Retrying these five times with
+# exponential backoff costs ~31 seconds per address and changes nothing - it is
+# what turned one failed run into 24 hours of wall-clock.
+_PERMANENT_MARKERS = (
+    "not supported for this chain",
+    "upgrade your api plan",
+    "invalid api key",
+    "missing/invalid api key",
+    "invalid chainid",
+    "chain not supported",
+)
+
 
 class RateLimitedError(RuntimeError):
     """The explorer throttled us and retries were exhausted."""
+
+
+class ExplorerPermanentError(RuntimeError):
+    """The explorer refused in a way that retrying cannot fix.
+
+    Chief example: a chain the API key's plan does not cover.
+    """
+
+    def __init__(self, message: str, chain_id: int | None = None):
+        super().__init__(message)
+        self.chain_id = chain_id
 
 
 @dataclass
@@ -52,6 +75,7 @@ class ExplorerStats:
     throttles: int = 0
     errors: int = 0
     empty: int = 0
+    permanent: int = 0
 
     def as_dict(self) -> dict[str, int]:
         return {
@@ -59,6 +83,7 @@ class ExplorerStats:
             "throttles": self.throttles,
             "errors": self.errors,
             "empty": self.empty,
+            "permanent": self.permanent,
         }
 
 
@@ -118,6 +143,10 @@ class Explorer:
             if any(m in blob for m in _EMPTY_MARKERS):
                 self.stats.empty += 1
                 return None
+
+            if any(m in blob for m in _PERMANENT_MARKERS):
+                self.stats.permanent += 1
+                raise ExplorerPermanentError(last_message, chain_id=params.get("chainid"))
 
             if any(m in blob for m in _THROTTLE_MARKERS):
                 self.stats.throttles += 1
@@ -206,31 +235,74 @@ class Explorer:
         L1 may well have been funded on Arbitrum or Optimism. We search in order
         and keep the globally earliest event, recording which chain it came from
         so coverage can be reported per chain.
+
+        A chain the API plan does not cover is **skipped, not fatal**. Free
+        Etherscan keys cover some chains and not others, and one unavailable
+        rollup must not discard the L1 answer that was collected successfully.
+        The row records which chains actually answered, so per-chain coverage
+        stays reportable. Only when *every* chain fails hard does this raise.
         """
+        # Materialise first: a generator would be empty by the time the error
+        # message below tries to list what was attempted.
+        chain_ids = list(chain_ids)
         best: tuple[int, str, int] | None = None
         searched: list[int] = []
+        unavailable: list[int] = []
+        last_permanent: ExplorerPermanentError | None = None
+
         for chain_id in chain_ids:
+            try:
+                funder, ts = self.first_inbound(address, chain_id=chain_id)
+            except ExplorerPermanentError as exc:
+                unavailable.append(chain_id)
+                last_permanent = exc
+                continue
             searched.append(chain_id)
-            funder, ts = self.first_inbound(address, chain_id=chain_id)
             if funder is not None and ts is not None:
                 if best is None or ts < best[0]:
                     best = (ts, funder, chain_id)
-        if best is None:
-            return {
-                "address": address,
-                "first_funder": None,
-                "first_funded_ts": None,
-                "funding_chain": None,
-                "chains_searched": ",".join(str(c) for c in searched),
-            }
-        ts, funder, chain_id = best
-        return {
+
+        if not searched and last_permanent is not None:
+            raise ExplorerPermanentError(
+                f"none of the requested chains {chain_ids} are available on "
+                f"this API plan: {last_permanent}",
+                chain_id=last_permanent.chain_id,
+            )
+
+        row = {
             "address": address,
-            "first_funder": funder,
-            "first_funded_ts": ts,
-            "funding_chain": chain_id,
+            "first_funder": None,
+            "first_funded_ts": None,
+            "funding_chain": None,
             "chains_searched": ",".join(str(c) for c in searched),
+            "chains_unavailable": ",".join(str(c) for c in unavailable),
         }
+        if best is not None:
+            ts, funder, chain_id = best
+            row.update(
+                {"first_funder": funder, "first_funded_ts": ts, "funding_chain": chain_id}
+            )
+        return row
+
+    def check_chain(self, chain_id: int) -> dict[str, Any]:
+        """Can this API key read this chain? One cheap call, no retries.
+
+        Run before committing hours to a collection stage: a plan that does not
+        cover a chain says so on the first request, and finding that out up
+        front costs three seconds instead of a day.
+        """
+        # A well-known address with history on every EVM chain; the point is the
+        # response *status*, not the payload.
+        probe = "0x0000000000000000000000000000000000000001"
+        try:
+            self._account("txlist", probe, chainid=chain_id)
+        except ExplorerPermanentError as exc:
+            return {"chain_id": chain_id, "available": False, "reason": str(exc)}
+        except RateLimitedError as exc:
+            return {"chain_id": chain_id, "available": False, "reason": f"throttled: {exc}"}
+        except Exception as exc:  # noqa: BLE001
+            return {"chain_id": chain_id, "available": False, "reason": str(exc)}
+        return {"chain_id": chain_id, "available": True, "reason": ""}
 
     # ------------------------------------------------------------- behaviour
 

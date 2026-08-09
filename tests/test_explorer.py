@@ -10,7 +10,12 @@ from __future__ import annotations
 import pytest
 
 from sybilfpr.config import Config
-from sybilfpr.explorer import Explorer, RateLimitedError, summarize_transactions
+from sybilfpr.explorer import (
+    Explorer,
+    ExplorerPermanentError,
+    RateLimitedError,
+    summarize_transactions,
+)
 from sybilfpr.ratelimit import RateLimiter
 
 AGENT = "0x" + "a" * 40
@@ -189,3 +194,84 @@ def test_gap_cv_is_near_zero_for_metronomic_activity():
         for i in range(20)
     ]
     assert summarize_transactions(AGENT, txs)["gap_cv"] == pytest.approx(0.0, abs=1e-9)
+
+
+# --------------------------------------------- plan-blocked chains
+
+
+class PermanentSession(FakeSession):
+    """Etherscan's answer when the key's plan does not cover a chain."""
+
+    def __init__(self, blocked_chains, ok_payload=None):
+        super().__init__({})
+        self.blocked = set(blocked_chains)
+        self.ok_payload = ok_payload or []
+
+    def get(self, url, params=None, timeout=None):
+        params = params or {}
+        self.calls.append(params)
+        if int(params.get("chainid")) in self.blocked:
+            return FakeResponse(
+                {
+                    "status": "0",
+                    "message": "NOTOK",
+                    "result": "Free API access is not supported for this chain. "
+                    "Please upgrade your API plan for full chain coverage.",
+                }
+            )
+        return FakeResponse({"status": "1", "result": self.ok_payload})
+
+
+def test_a_plan_blocked_chain_fails_immediately_without_retrying():
+    """Retrying an unsupported chain costs ~31s per address and never works.
+
+    This is what turned one bad configuration into 24 hours of wall-clock.
+    """
+    session = PermanentSession(blocked_chains={1})
+    explorer = make_explorer(session)
+    with pytest.raises(ExplorerPermanentError):
+        explorer.first_inbound(AGENT, chain_id=1)
+    assert len(session.calls) == 1  # one call, not five
+    assert explorer.stats.permanent == 1
+
+
+def test_an_unavailable_chain_does_not_discard_the_chains_that_worked():
+    """L1 answered; a rollup the plan excludes must not throw that away."""
+    session = PermanentSession(
+        blocked_chains={42161, 10},
+        ok_payload=[{"timeStamp": "500", "from": SAFE, "to": AGENT, "value": "9"}],
+    )
+    row = make_explorer(session).first_inbound_multichain(AGENT, [1, 42161, 10])
+    assert row["first_funder"] == SAFE
+    assert row["funding_chain"] == 1
+    assert row["chains_searched"] == "1"
+    assert row["chains_unavailable"] == "42161,10"
+
+
+def test_every_chain_blocked_raises_with_an_actionable_message():
+    session = PermanentSession(blocked_chains={1, 42161, 10})
+    with pytest.raises(ExplorerPermanentError) as exc:
+        make_explorer(session).first_inbound_multichain(AGENT, [1, 42161, 10])
+    assert "are available on this API plan" in str(exc.value)
+
+
+def test_check_chain_reports_availability_per_chain():
+    explorer = make_explorer(PermanentSession(blocked_chains={42161}))
+    assert explorer.check_chain(1)["available"] is True
+    blocked = explorer.check_chain(42161)
+    assert blocked["available"] is False
+    assert "not supported for this chain" in blocked["reason"].lower()
+
+
+def test_an_invalid_api_key_is_also_permanent():
+    class BadKeySession(FakeSession):
+        def get(self, url, params=None, timeout=None):
+            self.calls.append(params or {})
+            return FakeResponse(
+                {"status": "0", "message": "NOTOK", "result": "Invalid API Key"}
+            )
+
+    session = BadKeySession({})
+    with pytest.raises(ExplorerPermanentError):
+        make_explorer(session).first_inbound(AGENT)
+    assert len(session.calls) == 1

@@ -68,6 +68,17 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_parser("doctor", help="print resolved configuration and data status")
 
     p = sub.add_parser(
+        "chains", help="check which chains this API key can actually read"
+    )
+    p.add_argument(
+        "--chains",
+        type=int,
+        nargs="+",
+        default=None,
+        help="chain ids to probe (default: the primary chain plus hop_chains)",
+    )
+
+    p = sub.add_parser(
         "diagnose", help="show why a collection stage produced unusable data"
     )
     p.add_argument(
@@ -122,6 +133,45 @@ def main(argv: list[str] | None = None) -> int:
         _doctor(config)
     elif command == "diagnose":
         _diagnose(config, args.file, args.limit)
+    elif command == "chains":
+        return _chains(config, args.chains)
+    return 0
+
+
+def _chains(config: Config, chain_ids: list[int] | None) -> int:
+    """Probe each chain once and report whether the key can read it."""
+    from .config import CHAIN_NAMES
+    from .explorer import Explorer
+
+    config.require("etherscan_key")
+    explorer = Explorer(config)
+
+    if chain_ids is None:
+        chain_ids = list(dict.fromkeys([config.chain_id, *config.hop_chains]))
+
+    print(f"probing {len(chain_ids)} chains with the configured key\n")
+    available, blocked = [], []
+    for chain_id in chain_ids:
+        result = explorer.check_chain(chain_id)
+        name = CHAIN_NAMES.get(chain_id, str(chain_id))
+        if result["available"]:
+            available.append(chain_id)
+            print(f"  [ok]      {chain_id:>6}  {name}")
+        else:
+            blocked.append(chain_id)
+            print(f"  [BLOCKED] {chain_id:>6}  {name}\n            {result['reason']}")
+
+    print(f"\navailable: {available or 'none'}")
+    if blocked:
+        print(f"blocked:   {blocked}")
+        print(
+            "\nSet `hop_chains` in config.yaml to the available list before running "
+            "`sybilfpr hop-funding`, and record in the datasheet which chains were "
+            "queried — coverage is per-chain and has to be reported as such."
+        )
+    if not available:
+        print("\nNo chain is readable. Check the API key itself before going further.")
+        return 1
     return 0
 
 
