@@ -439,11 +439,37 @@ def stage_analyze(
     print(regime.to_string(index=False))
 
     # --- Change 8b/8c: clustered bootstrap and operator-level FPR
+    # Two defensible denominators, so both are reported and labelled. Over all
+    # fleet addresses, the 102 with no resolved funder are counted as
+    # un-accused, which makes that figure a lower bound on the true rate. Over
+    # only the addresses the detector could evaluate, it is the rate among
+    # judgeable agents. The per-heuristic table above uses the latter.
+    fleet_eval = fleet[fleet.first_funder.notna()] if "first_funder" in fleet else fleet
     boot = evaluation.bootstrap_from_frame(shared.flag_fn(), fleet, n_boot=n_boot)
+    boot_eval = evaluation.bootstrap_from_frame(
+        shared.flag_fn(), fleet_eval, n_boot=n_boot
+    )
     results["clustered_bootstrap"] = boot
+    results["clustered_bootstrap_evaluable"] = boot_eval
+    results["fpr_denominators"] = {
+        "all_fleet_addresses": int(len(fleet)),
+        "evaluable_addresses": int(len(fleet_eval)),
+        "unevaluable_excluded": int(len(fleet) - len(fleet_eval)),
+        "note": (
+            "The all-addresses figure counts agents with no resolved funder as "
+            "un-accused, so it is a lower bound. The evaluable figure is the "
+            "rate among agents the detector could actually judge."
+        ),
+    }
     print(
         f"\nFPR = {boot['point']:.1%}  (95% CI: {boot['lo']:.1%} - {boot['hi']:.1%}; "
-        f"{boot['n_addresses']} addresses in {boot['n_clusters']} operator clusters)"
+        f"{boot['n_addresses']} addresses in {boot['n_clusters']} operator "
+        f"clusters)  LOWER BOUND — counts unevaluable agents as un-accused"
+    )
+    print(
+        f"FPR = {boot_eval['point']:.1%}  (95% CI: {boot_eval['lo']:.1%} - "
+        f"{boot_eval['hi']:.1%})  among the {boot_eval['n_addresses']} agents the "
+        f"detector could evaluate"
     )
     results["operator_fpr"] = evaluation.operator_fpr(shared.flag_fn(), fleet)
     print(
