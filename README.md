@@ -68,6 +68,42 @@ The [notebooks](notebooks/) run the same stages step by step, with the
 checkpoints and go/no-go decisions from the guide inline. They are generated from
 `scripts/make_notebooks.py`, so the logic stays in the tested package.
 
+## When a collection stage goes wrong
+
+Start with `sybilfpr diagnose`. It reads every checkpoint and prints the errors
+each one recorded, so you never have to open pandas to find out what happened:
+
+```
+hop_first_funders.parquet: 2517 rows, 2517/2517 FAILED
+  columns: ['address', 'error']
+    2517 x  NOTOK: Max daily rate limit reached
+  -> fix the cause, then re-run that stage; failed rows retry automatically.
+```
+
+Three properties make a wholesale failure cheap rather than expensive:
+
+- **It aborts after 25 consecutive failures** (`CollectionAborted`), carrying the
+  explorer's own error text. A dead key or an exhausted quota fails on every
+  address, and grinding through thousands of them at full retry-and-backoff cost
+  turns a 15-second diagnosis into a day of wall-clock.
+- **Failed rows are retried on the next run.** They are recorded so you can see
+  them, but they never count as done — otherwise a run that failed completely is
+  indistinguishable from one that succeeded, and re-running it skips everything.
+- **Downstream stages degrade instead of crashing.** If the malicious set has no
+  usable funding data, `analyze` prints what went wrong and reports
+  false-positive rates only. TPR is *omitted, never approximated* — scoring Hop
+  addresses against the benign cluster map would produce a confident zero that is
+  purely an artefact of the missing data.
+
+| Symptom | Cause |
+|---|---|
+| `CollectionAborted: 25 consecutive failures` | Working as intended. Read the error it quotes, fix it, re-run the same command. |
+| A table with no `first_funder` column | Every fetch failed; `sybilfpr diagnose` gives the reason. |
+| `Max daily rate limit reached` | Etherscan's free tier allows 100,000 calls/day. `hop-funding` costs ~6 calls per address across three chains, so ~5,700 sybils needs ~34,000 — but combined with `funding` and a re-run it adds up. Split across days (resumption is automatic) or narrow `hop_chains`. |
+| All `first_funder` are None | Internal transactions. The client queries both endpoints — check that first if you modified it. |
+| `RateLimitedError` | Retries exhausted on one call. Lower `calls_per_sec` to 2. |
+| `share_multiagent_operators_single_funder` ≈ 0 | A bug, not a finding. See the checkpoint in notebook 04. |
+
 ## Two things in the code that carry the result
 
 **Internal transactions.** Olas services fund their agents from Gnosis Safes,

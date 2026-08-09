@@ -47,6 +47,11 @@ def evaluate(
     ``benign_flag`` and ``malicious_flag`` are separate on purpose: each
     population has its own detector fitted to its own funding graph.
 
+    If ``malicious_flag`` is None, TPR and precision are **omitted rather than
+    approximated**. Falling back to the benign detector would score Hop
+    addresses against a cluster map that does not contain them, yielding a
+    confident TPR of zero that is an artefact of the missing data.
+
     Precision is reported but is a function of the *sampled* class balance, not
     of any real prevalence, and should not be quoted as a deployment number.
     """
@@ -57,9 +62,8 @@ def evaluate(
         "FPR": fp / n_benign if n_benign else float("nan"),
     }
 
-    if malicious is not None and len(malicious):
-        flag = malicious_flag or benign_flag
-        tp, n_mal = flag_rate(flag, malicious.address)
+    if malicious is not None and len(malicious) and malicious_flag is not None:
+        tp, n_mal = flag_rate(malicious_flag, malicious.address)
         out.update(
             {
                 "n_malicious": n_mal,

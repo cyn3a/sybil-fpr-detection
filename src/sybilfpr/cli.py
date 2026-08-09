@@ -16,6 +16,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+from pathlib import Path
 from typing import Any
 
 from .config import Config
@@ -65,6 +66,16 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--n-boot", type=int, default=10000)
 
     sub.add_parser("doctor", help="print resolved configuration and data status")
+
+    p = sub.add_parser(
+        "diagnose", help="show why a collection stage produced unusable data"
+    )
+    p.add_argument(
+        "file",
+        nargs="?",
+        help="parquet to inspect; omit to scan every raw checkpoint",
+    )
+    p.add_argument("--limit", type=int, default=5, help="distinct errors to show")
     return parser
 
 
@@ -109,7 +120,55 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps(figures_mod.build_all(config), indent=2))
     elif command == "doctor":
         _doctor(config)
+    elif command == "diagnose":
+        _diagnose(config, args.file, args.limit)
     return 0
+
+
+def _diagnose(config: Config, file: str | None, limit: int) -> None:
+    """Print the recorded errors from collection checkpoints."""
+    import pandas as pd
+
+    from .storage import collection_errors
+
+    if file:
+        # Accept an absolute path, one relative to cwd, or one relative to the
+        # data directory ("raw/hop_first_funders.parquet") - all three are what
+        # someone naturally types after reading a stage's output.
+        candidates = [Path(file), config.base / file]
+        paths = [p for p in candidates if p.exists()] or [Path(file)]
+    else:
+        paths = sorted((config.base / "raw").glob("*.parquet")) + sorted(
+            (config.base / "processed").glob("*.parquet")
+        )
+    if not paths:
+        print(f"no parquet files under {config.base}")
+        return
+
+    for path in paths:
+        if not path.exists():
+            print(f"{path}: missing")
+            continue
+        try:
+            frame = pd.read_parquet(path)
+        except Exception as exc:  # noqa: BLE001
+            print(f"{path.name}: unreadable ({exc})")
+            continue
+
+        key = "service_id" if "service_id" in frame.columns else "address"
+        errors = collection_errors(frame, key=key)
+        status = "ok" if not len(errors) else f"{len(errors)}/{len(frame)} FAILED"
+        print(f"\n{path.name}: {len(frame)} rows, {status}")
+        print(f"  columns: {list(frame.columns)}")
+
+        if len(errors):
+            counts = errors.error.value_counts().head(limit)
+            for message, count in counts.items():
+                print(f"  {count:>6} x  {message}")
+            print(
+                "  -> fix the cause, then re-run that stage; failed rows retry "
+                "automatically."
+            )
 
 
 def _doctor(config: Config) -> None:

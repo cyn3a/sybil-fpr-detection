@@ -24,6 +24,8 @@ from typing import Any, Callable, Iterable, Sequence
 import numpy as np
 import pandas as pd
 
+from .storage import collection_errors, describe_failure
+
 # Defaults for the taxonomy. Both are reported alongside the results, because a
 # threshold that is not stated is a threshold a reviewer assumes was tuned.
 OP_RATIO_INFRA = 0.8
@@ -31,14 +33,31 @@ MIN_OPERATORS_INFRA = 5
 
 
 def coverage_report(first_funders: pd.DataFrame) -> dict[str, Any]:
-    """How much of the funding graph we actually resolved."""
+    """How much of the funding graph we actually resolved.
+
+    A table with no ``first_funder`` column at all means every fetch raised, so
+    the report is the failure summary rather than a coverage number.
+    """
     n = len(first_funders)
+    if n and "first_funder" not in first_funders.columns:
+        return {
+            "n_addresses": n,
+            "n_with_funder": 0,
+            "coverage": 0.0,
+            "failed": True,
+            "diagnosis": describe_failure(first_funders),
+        }
+
     covered = int(first_funders.first_funder.notna().sum()) if n else 0
     out = {
         "n_addresses": n,
         "n_with_funder": covered,
         "coverage": covered / n if n else 0.0,
     }
+    errors = collection_errors(first_funders)
+    if len(errors):
+        out["n_failed"] = int(len(errors))
+        out["diagnosis"] = describe_failure(first_funders)
     if "funding_chain" in first_funders.columns:
         per_chain = (
             first_funders.dropna(subset=["funding_chain"])

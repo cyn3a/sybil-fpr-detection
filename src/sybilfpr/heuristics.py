@@ -21,6 +21,8 @@ import pandas as pd
 from sklearn.cluster import DBSCAN
 from sklearn.preprocessing import StandardScaler
 
+from .storage import describe_failure
+
 
 class Heuristic(ABC):
     """A detector. Reduces to a set of flagged addresses."""
@@ -63,7 +65,15 @@ def build_funding_clusters(
     if size_basis not in ("component", "funded"):
         raise ValueError("size_basis must be 'component' or 'funded'")
 
-    df = first_funders.dropna(subset=["first_funder"])
+    if len(first_funders) and "first_funder" not in first_funders.columns:
+        raise ValueError(
+            "the funding table has no 'first_funder' column, which means every "
+            "collection attempt failed. Inspect the 'error' column of the "
+            "checkpoint parquet, fix the cause, and re-run the collection stage "
+            f"(failed rows retry automatically). {describe_failure(first_funders)}"
+        )
+
+    df = first_funders.dropna(subset=["first_funder"]) if len(first_funders) else first_funders
     graph = nx.Graph()
     funded_nodes: set[str] = set()
     for row in df.itertuples():

@@ -26,6 +26,7 @@ from . import evaluation, funders, heuristics, hop, legitimacy, registry as regi
 from .config import Config
 from .explorer import Explorer
 from .storage import (
+    describe_failure,
     load_progress,
     read_parquet_or_die,
     resumable_map,
@@ -36,6 +37,36 @@ from .storage import (
 
 def _bar(desc: str) -> Callable[[Iterable], Iterable]:
     return lambda it: tqdm(it, desc=desc)
+
+
+def _usable_funding(frame: pd.DataFrame, stage: str) -> bool:
+    """Is this funding table good enough to cluster on?
+
+    A stage whose fetches all failed leaves a table of ``(key, error)`` rows.
+    Downstream that has to become a loud, actionable warning and a reduced
+    analysis - not a stack trace after the expensive stages have already run.
+    """
+    if not len(frame):
+        print(f"\nNOTE: no data from `sybilfpr {stage}` — continuing without it.")
+        return False
+    if "first_funder" not in frame.columns:
+        print(
+            f"\nWARNING: `sybilfpr {stage}` produced no usable funding data — every "
+            f"fetch failed.\n  {describe_failure(frame)}\n"
+            f"  Continuing with false-positive rates only; TPR and the Sybil-recall "
+            f"columns will be absent.\n"
+            f"  Fix the cause and re-run `sybilfpr {stage}` — failed rows are "
+            f"retried automatically."
+        )
+        return False
+    covered = frame.first_funder.notna().mean()
+    if covered == 0:
+        print(
+            f"\nWARNING: `sybilfpr {stage}` resolved a funder for 0 addresses. "
+            f"Continuing without it."
+        )
+        return False
+    return True
 
 
 # ------------------------------------------------------------------ registry
@@ -356,7 +387,7 @@ def stage_analyze(
     )
     malicious_detectors = None
     malicious = data["malicious"]
-    if len(malicious) and len(data["hop_first_funders"]):
+    if len(malicious) and _usable_funding(data["hop_first_funders"], "hop-funding"):
         hop_merged = malicious.merge(data["hop_first_funders"], on="address", how="left")
         malicious_detectors = heuristics.build_detectors(
             hop_merged, data["hop_activity"], k=k, size_basis=size_basis
@@ -486,7 +517,7 @@ def stage_features(config: Config, k: int = 5) -> dict[str, Any]:
     benign_clusters = heuristics.build_funding_clusters(merged)
     malicious_clusters = (
         heuristics.build_funding_clusters(data["hop_first_funders"])
-        if len(data["hop_first_funders"])
+        if _usable_funding(data["hop_first_funders"], "hop-funding")
         else {}
     )
 
