@@ -1,6 +1,7 @@
 """Command line entry point.
 
     sybilfpr synth                     # generate fixtures, no API key needed
+    sybilfpr hop --offline             # re-extract the malicious set from saved text
     sybilfpr benign
     sybilfpr analyze
     sybilfpr features
@@ -53,7 +54,10 @@ def build_parser() -> argparse.ArgumentParser:
                    help="concurrent fetches; collection is latency-bound, so "
                         "this is the main speed lever")
 
-    sub.add_parser("hop", help="extract the adjudicated malicious set from GitHub")
+    p = sub.add_parser("hop", help="extract the adjudicated malicious set from GitHub")
+    p.add_argument("--offline", action="store_true",
+                   help="re-extract from the saved issues and comments instead "
+                        "of fetching; can only shrink the set (no network)")
 
     p = sub.add_parser("hop-funding", help="first funder for the malicious set")
     p.add_argument("--no-activity", action="store_true")
@@ -125,7 +129,10 @@ def main(argv: list[str] | None = None) -> int:
             config, include_activity=not args.no_activity, workers=args.workers
         )
     elif command == "hop":
-        pipeline.stage_hop(config)
+        if args.offline:
+            pipeline.stage_hop_offline(config)
+        else:
+            pipeline.stage_hop(config)
     elif command == "hop-funding":
         pipeline.stage_hop_funding(
             config, include_activity=not args.no_activity, workers=args.workers

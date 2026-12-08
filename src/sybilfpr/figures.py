@@ -51,10 +51,11 @@ def figure1_fleet_star(
         raise ValueError("no funded addresses with an operator")
 
     if operator is None:
-        # Pick a fleet big enough to be striking but small enough to read.
-        sizes = funded.groupby("operator").size()
-        candidates = sizes[(sizes >= 5) & (sizes <= max_nodes)]
-        operator = (candidates.idxmax() if len(candidates) else sizes.idxmax())
+        # Pick a fleet big enough to be striking but small enough to read. The
+        # rule lives in funders so the analysis can report on the same fleet.
+        from .funders import representative_fleet_operator
+
+        operator = representative_fleet_operator(merged, max_nodes=max_nodes)
 
     fleet = funded[funded.operator == operator]
     if len(fleet) > max_nodes:

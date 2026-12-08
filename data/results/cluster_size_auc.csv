@@ -1,0 +1,4 @@
+comparison,n_benign,n_malicious,auc_raw,auc_folded
+all control vs all adversarial,1861,4197,0.5579426055585621,0.5579426055585621
+fleet instances vs all adversarial,648,4197,0.3862538129822301,0.6137461870177698
+resolved fleet vs resolved adversarial,546,3071,0.39881354941595903,0.601186450584041

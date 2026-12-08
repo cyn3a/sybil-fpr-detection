@@ -6,6 +6,7 @@ functions of what is on disk and can be re-run freely.
     registry      chain    services, agent instances, operators, owners, bonds
     funding       chain    first funder + activity for every benign address
     hop           github   validated Sybil reports -> adjudicated malicious set
+    hop --offline offline  re-extract that set from the saved issues and comments
     hop-funding   chain    first funder for the malicious set, multi-chain
     benign        offline  fleet definition, filters, negative control
     analyze       offline  taxonomy, heuristics, FPR, controls        <- headline
@@ -16,6 +17,7 @@ functions of what is on disk and can be re-run freely.
 from __future__ import annotations
 
 import json
+from pathlib import Path
 from typing import Any, Callable, Iterable
 
 import pandas as pd
@@ -158,11 +160,18 @@ def stage_benign(config: Config, min_fleet_size: int = 2) -> dict[str, Any]:
     operators = load_progress(config.raw("operators.parquet"))
     owners = load_progress(config.raw("service_owners.parquet"))
 
+    listed = benign_mod.flatten_services(services, drop_reserved=False)
     flat = benign_mod.flatten_services(services)
     with_ops = benign_mod.attach_operators(flat, operators, owners)
     benign = benign_mod.define_fleets(with_ops, min_fleet_size=min_fleet_size)
 
     log = benign_mod.FilterLog()
+    log.record(
+        "not the zero address or a precompile",
+        len(listed),
+        len(flat),
+        "listed as a service instance in the registry, but not an agent",
+    )
     log.record("all registry agent instances", len(flat), len(benign), "no rows dropped")
     save_progress(benign, config.processed("benign_set.parquet"))
     log.to_frame().to_csv(config.results("filter_log.csv"), index=False)
@@ -174,6 +183,81 @@ def stage_benign(config: Config, min_fleet_size: int = 2) -> dict[str, Any]:
     if summary["n_addresses"] < 100:
         print("\nWARNING: fewer than 100 benign addresses. Guide 3.7 — too weak "
               "for percentage claims. Add another chain or reframe as a case study.")
+
+    # If funding was already collected, its summary describes the set as it was
+    # then. Re-state it for the set just built; nothing is fetched.
+    first_funders = load_progress(config.raw("first_funders.parquet"))
+    if len(first_funders) and "first_funder" in first_funders.columns:
+        _write_funding_summary(
+            config, "funding_summary.json", _control_funding_summary(benign, first_funders)
+        )
+    return summary
+
+
+def _members_only(table: pd.DataFrame, population: pd.DataFrame) -> pd.DataFrame:
+    """Rows of a collected table that belong to the current set.
+
+    Collection checkpoints accumulate: an address that has since been removed
+    from a set (a precompile, a mis-extracted fragment) still has its funder
+    and activity rows on disk. Left in, those rows would join the funding graph
+    and the behavioural clustering of a population they are not part of.
+    """
+    if not len(table) or "address" not in table.columns or not len(population):
+        return table
+    return table[table.address.isin(set(population.address))].reset_index(drop=True)
+
+
+def _control_funding_summary(
+    benign: pd.DataFrame, first_funders: pd.DataFrame
+) -> dict[str, Any]:
+    rows = _members_only(first_funders, benign)
+    merged = benign.merge(rows, on="address", how="left")
+    return {**funders.coverage_report(rows), **funders.shared_funder_checks(merged)}
+
+
+def _hop_funding_summary(rows: pd.DataFrame) -> dict[str, Any]:
+    summary = funders.coverage_report(rows)
+    # Report the chains the *data* came from, not the chains one invocation was
+    # configured for. The checkpoint accumulates across runs, so a config edited
+    # between runs would otherwise misreport provenance - and per-chain coverage
+    # is exactly what the datasheet has to state.
+    if "chains_searched" in rows.columns:
+        searched = set()
+        for value in rows.chains_searched.dropna():
+            searched.update(int(c) for c in str(value).split(",") if c)
+        summary["chains_searched_in_data"] = sorted(searched)
+    return summary
+
+
+def _write_funding_summary(
+    config: Config, name: str, summary: dict[str, Any], run: dict[str, Any] | None = None
+) -> dict[str, Any]:
+    """Write a funding summary; ``run`` holds what only a collection run knows.
+
+    When the summary is re-stated offline there is no run, so the API-call
+    statistics of the run that collected the data are carried over and labelled
+    as such rather than dropped or reset to zero.
+    """
+    path = Path(config.results(name))
+    if run is None:
+        previous: dict[str, Any] = {}
+        if path.exists():
+            try:
+                previous = json.loads(path.read_text())
+            except ValueError:
+                previous = {}
+        run = {
+            k: previous[k]
+            for k in ("chains_configured_this_run", "explorer_stats")
+            if k in previous
+        }
+        run["restated_offline"] = (
+            "counts recomputed for the current set without collection; "
+            "explorer_stats and chains_configured_this_run describe the last "
+            "collection run"
+        )
+    summary = {**summary, **run}
+    write_json(summary, path)
     return summary
 
 
@@ -214,14 +298,15 @@ def stage_funding(
             workers=workers,
         )
 
-    coverage = funders.coverage_report(first_funders)
-    merged = benign.merge(first_funders, on="address", how="left")
-    checks = funders.shared_funder_checks(merged)
-    summary = {**coverage, **checks, "explorer_stats": explorer.stats.as_dict()}
-    write_json(summary, config.results("funding_summary.json"))
+    summary = _write_funding_summary(
+        config,
+        "funding_summary.json",
+        _control_funding_summary(benign, first_funders),
+        run={"explorer_stats": explorer.stats.as_dict()},
+    )
     print(json.dumps(summary, indent=2))
 
-    single = checks.get("share_multiagent_operators_single_funder")
+    single = summary.get("share_multiagent_operators_single_funder")
     if single is not None and single == single and single < 0.2:
         print(
             "\nWARNING: multi-agent operators rarely share a funder. Before "
@@ -246,9 +331,20 @@ def stage_hop(config: Config) -> dict[str, Any]:
     print(f"{len(issues)} validated reports")
     write_json(issues, config.raw("hop_issues.json"))
 
-    reported = hop.extract_reported_addresses(
-        client, issues, progress=_bar("reports")
-    )
+    # Comment threads are saved next to the issue bodies, so the extraction can
+    # be repeated offline (`sybilfpr hop --offline`) from exactly the text it
+    # was run on. A thread that cannot be fetched stops the stage: addresses
+    # that only appear in a comment would otherwise vanish without a trace.
+    comments, failures = hop.fetch_issue_comments(client, issues, progress=_bar("comments"))
+    write_json(hop.slim_comments(comments), config.raw("hop_issue_comments.json"))
+    if failures:
+        raise RuntimeError(
+            f"could not fetch the comment thread of {len(failures)} report(s) "
+            f"(first: {next(iter(failures.items()))}). Fetched threads are saved; "
+            "fix the cause and re-run."
+        )
+
+    reported = hop.extract_reported_addresses(None, issues, comments=comments)
     save_progress(reported, config.raw("hop_reported_addresses.parquet"))
 
     eligible = hop.load_eligible_addresses()
@@ -262,6 +358,98 @@ def stage_hop(config: Config) -> dict[str, Any]:
     summary["n_eligible_list"] = len(eligible)
     summary["n_malicious"] = int(len(malicious))
     write_json(summary, config.results("hop_summary.json"))
+    print(json.dumps(summary, indent=2))
+    return summary
+
+
+def stage_hop_offline(config: Config) -> dict[str, Any]:
+    """Re-extract the malicious set from what is already on disk. No network.
+
+    Reads the saved issue bodies (``hop_issues.json``) and comment threads
+    (``hop_issue_comments.json``), applies the current extraction, and keeps
+    the eligibility verdict each address already has in
+    ``hop_adjudicated.parquet``.
+
+    This can only ever *shrink* the set. A candidate address with no earlier
+    verdict cannot be adjudicated here (the eligibility list is not stored),
+    and no funding or activity was collected for it, so it is counted and left
+    out rather than guessed at. Funding and activity rows of addresses that
+    are no longer in the set are pruned from the collection checkpoints.
+    """
+    issues_path = Path(config.raw("hop_issues.json"))
+    if not issues_path.exists():
+        raise FileNotFoundError(f"{issues_path} not found — run `sybilfpr hop` first.")
+    issues = json.loads(issues_path.read_text(encoding="utf-8"))
+    comments_path = Path(config.raw("hop_issue_comments.json"))
+    comments = (
+        json.loads(comments_path.read_text(encoding="utf-8"))
+        if comments_path.exists()
+        else {}
+    )
+    previous = read_parquet_or_die(config.raw("hop_adjudicated.parquet"), "hop")
+    previous_malicious = load_progress(config.processed("malicious_set.parquet"))
+    verdicts = previous.drop_duplicates("address").set_index("address").still_eligible
+
+    with_thread = [i["number"] for i in issues if i.get("comments", 0)]
+    missing_threads = [n for n in with_thread if str(n) not in comments]
+
+    reported = hop.extract_reported_addresses(None, issues, comments=comments)
+    known = reported.address.isin(verdicts.index)
+    unadjudicated = sorted(set(reported.address[~known]))
+    reported = reported[known].reset_index(drop=True)
+
+    adjudicated = reported.drop_duplicates(subset=["address", "issue"]).copy()
+    adjudicated["still_eligible"] = adjudicated.address.map(verdicts).astype(bool)
+    malicious = hop.build_malicious_set(adjudicated)
+    if len(previous_malicious):
+        # Never larger than the set the on-chain data was collected for.
+        malicious = malicious[
+            malicious.address.isin(set(previous_malicious.address))
+        ].reset_index(drop=True)
+
+    save_progress(reported, config.raw("hop_reported_addresses.parquet"))
+    save_progress(adjudicated, config.raw("hop_adjudicated.parquet"))
+    save_progress(malicious, config.processed("malicious_set.parquet"))
+
+    pruned: dict[str, int] = {}
+    for name in ("hop_first_funders.parquet", "hop_activity.parquet"):
+        table = load_progress(config.raw(name))
+        if len(table) and "address" in table.columns:
+            kept = _members_only(table, malicious)
+            pruned[name] = int(len(table) - len(kept))
+            if pruned[name]:
+                save_progress(kept, config.raw(name))
+            if name == "hop_first_funders.parquet" and "first_funder" in kept.columns:
+                _write_funding_summary(
+                    config, "hop_funding_summary.json", _hop_funding_summary(kept)
+                )
+
+    in_body = set(adjudicated[adjudicated.in_body].address)
+    summary = hop.adjudication_summary(adjudicated)
+    summary.update(
+        {
+            "n_candidate_mentions": int(len(reported)),
+            "n_malicious": int(len(malicious)),
+            "n_malicious_before": int(len(previous_malicious)),
+            "n_malicious_found_in_a_body": int(malicious.address.isin(in_body).sum()),
+            "n_malicious_found_only_in_comments": int((~malicious.address.isin(in_body)).sum()),
+            "n_unadjudicated_candidates_ignored": len(unadjudicated),
+            "n_reports_with_comments": len(with_thread),
+            "n_comment_threads_saved": len(with_thread) - len(missing_threads),
+            "reports_with_comment_thread_not_saved": missing_threads,
+            "rows_pruned": pruned,
+            "extraction": "offline, from hop_issues.json and hop_issue_comments.json",
+        }
+    )
+    summary_path = Path(config.results("hop_summary.json"))
+    if summary_path.exists():
+        try:
+            old = json.loads(summary_path.read_text())
+            if "n_eligible_list" in old:
+                summary["n_eligible_list"] = old["n_eligible_list"]
+        except ValueError:
+            pass
+    write_json(summary, summary_path)
     print(json.dumps(summary, indent=2))
     return summary
 
@@ -293,19 +481,15 @@ def stage_hop_funding(
             workers=workers,
         )
 
-    summary = funders.coverage_report(rows)
-    # Report the chains the *data* came from, not the chains this invocation was
-    # configured for. The checkpoint accumulates across runs, so a config edited
-    # between runs would otherwise misreport provenance - and per-chain coverage
-    # is exactly what the datasheet has to state.
-    summary["chains_configured_this_run"] = list(chains)
-    if "chains_searched" in rows.columns:
-        searched = set()
-        for value in rows.chains_searched.dropna():
-            searched.update(int(c) for c in str(value).split(",") if c)
-        summary["chains_searched_in_data"] = sorted(searched)
-    summary["explorer_stats"] = explorer.stats.as_dict()
-    write_json(summary, config.results("hop_funding_summary.json"))
+    summary = _write_funding_summary(
+        config,
+        "hop_funding_summary.json",
+        _hop_funding_summary(_members_only(rows, malicious)),
+        run={
+            "chains_configured_this_run": list(chains),
+            "explorer_stats": explorer.stats.as_dict(),
+        },
+    )
     print(json.dumps(summary, indent=2))
 
     if summary["coverage"] < 0.8:
@@ -325,13 +509,15 @@ def load_analysis_inputs(config: Config) -> dict[str, pd.DataFrame]:
     malicious = load_progress(config.processed("malicious_set.parquet"))
     hop_ff = load_progress(config.raw("hop_first_funders.parquet"))
     hop_act = load_progress(config.raw("hop_activity.parquet"))
+    # Each population's funding graph and behavioural clustering are built from
+    # its own members only; see _members_only.
     return {
         "benign": benign,
-        "first_funders": first_funders,
-        "activity": activity,
+        "first_funders": _members_only(first_funders, benign),
+        "activity": _members_only(activity, benign),
         "malicious": malicious,
-        "hop_first_funders": hop_ff,
-        "hop_activity": hop_act,
+        "hop_first_funders": _members_only(hop_ff, malicious),
+        "hop_activity": _members_only(hop_act, malicious),
     }
 
 
@@ -423,7 +609,7 @@ def stage_analyze(
 
     # --- per-heuristic FPR, with clustered CIs and operator-level rates
     table = evaluation.per_heuristic_table(
-        benign_detectors, fleet, malicious_detectors, malicious, n_boot=n_boot // 5
+        benign_detectors, fleet, malicious_detectors, malicious, n_boot=n_boot
     )
     table.to_csv(config.results("per_heuristic.csv"), index=False)
     results["per_heuristic"] = table.to_dict("records")
@@ -480,7 +666,7 @@ def stage_analyze(
 
     # --- Change 8d: controls
     controls = evaluation.control_panel(
-        shared.flag_fn(), fleet, solo, big_funder=big_funder, n_boot=n_boot // 5
+        shared.flag_fn(), fleet, solo, big_funder=big_funder, n_boot=n_boot
     )
     controls.to_csv(config.results("controls.csv"), index=False)
     results["controls"] = controls.to_dict("records")
@@ -516,8 +702,337 @@ def stage_analyze(
             ((sweep.FPR > 0.2) | (sweep.TPR < 0.5)).all()
         )
 
+    _extended_analysis(
+        config,
+        results,
+        data=data,
+        merged=merged,
+        fleet=fleet,
+        solo=solo,
+        malicious=malicious,
+        benign_detectors=benign_detectors,
+        malicious_detectors=malicious_detectors,
+        make_benign_flag=make_benign_flag,
+        make_malicious_flag=make_malicious_flag,
+        sweep=sweep,
+        n_boot=n_boot,
+    )
+
     write_json(results, config.results("analysis.json"))
     return results
+
+
+SEED = 42
+SENSITIVITY_SEEDS = (0, 1, 2, 3, 42)
+
+
+def _extended_analysis(
+    config: Config,
+    results: dict[str, Any],
+    *,
+    data: dict[str, pd.DataFrame],
+    merged: pd.DataFrame,
+    fleet: pd.DataFrame,
+    solo: pd.DataFrame,
+    malicious: pd.DataFrame,
+    benign_detectors: dict[str, Any],
+    malicious_detectors: dict[str, Any] | None,
+    make_benign_flag: Callable[[int], Callable[[str], bool]],
+    make_malicious_flag: Callable[[int], Callable[[str], bool]] | None,
+    sweep: pd.DataFrame,
+    n_boot: int,
+) -> None:
+    """Robustness and denominator tables that qualify the headline.
+
+    Everything here uses the detectors already fitted for the main table, the
+    same ``n_boot``, and seed 42 unless a table is explicitly about seeds.
+    Each block writes one CSV and records what a reader needs in ``results``.
+    """
+    shared = benign_detectors["shared_funder"]
+    h1 = shared.flag_fn()
+    funded = evaluation._funded
+    fleet_eval = funded(fleet)
+    have_malicious = malicious_detectors is not None and len(malicious) > 0
+    malicious_eval = funded(malicious) if have_malicious else None
+
+    # --- the largest operator, by number of fleet instances
+    sizes = fleet.groupby("operator").size()
+    largest = sizes.idxmax() if len(sizes) else None
+    fleet_excl = fleet[fleet.operator != largest] if largest is not None else fleet
+    results["largest_operator"] = {
+        "operator": largest,
+        "n_instances": int(sizes.max()) if len(sizes) else 0,
+        "n_resolved_instances": int((fleet_eval.operator == largest).sum()),
+        "share_of_fleet_addresses": float(sizes.max() / len(fleet)) if len(fleet) else None,
+        "share_of_all_addresses": float(sizes.max() / len(merged)) if len(merged) else None,
+    }
+
+    # --- (a) balanced accuracy and FPR - TPR, with two-population intervals
+    if have_malicious:
+        ba = evaluation.balanced_accuracy_table(
+            benign_detectors, fleet, malicious_detectors, malicious,
+            n_boot=n_boot, seed=SEED,
+        )
+        ba["significantly_below_chance"] = ba.ba_ci_hi < 0.5
+        ba["significantly_above_chance"] = ba.ba_ci_lo > 0.5
+        ba.to_csv(config.results("balanced_accuracy.csv"), index=False)
+        results["balanced_accuracy"] = ba.to_dict("records")
+        print("\n=== balanced accuracy, 95% interval (operators x reports) ===")
+        print(ba[["heuristic", "FPR", "TPR", "balanced_accuracy", "ba_ci_lo",
+                  "ba_ci_hi", "fpr_minus_tpr", "diff_ci_lo", "diff_ci_hi"]]
+              .to_string(index=False))
+
+    # --- (b) every heuristic without the largest operator, same denominators
+    excl = evaluation.per_heuristic_table(
+        benign_detectors, fleet_excl,
+        malicious_detectors if have_malicious else None,
+        malicious if have_malicious else None,
+        n_boot=n_boot,
+    )
+    if have_malicious:
+        excl_ba = evaluation.balanced_accuracy_table(
+            benign_detectors, fleet_excl, malicious_detectors, malicious,
+            n_boot=n_boot, seed=SEED,
+        )
+        excl = excl.merge(
+            excl_ba[["heuristic", "balanced_accuracy", "ba_ci_lo", "ba_ci_hi"]],
+            on="heuristic", how="left",
+        )
+    excl.to_csv(config.results("per_heuristic_excl_largest.csv"), index=False)
+    results["per_heuristic_excl_largest"] = excl.to_dict("records")
+    print("\n=== FPR per heuristic, largest operator excluded ===")
+    print(excl.to_string(index=False))
+
+    # --- (c) H3 and H4 where behaviour was actually recorded
+    def n_zero(frame: pd.DataFrame, activity: pd.DataFrame) -> dict[str, int]:
+        if not len(activity) or "n_tx" not in activity.columns:
+            return {"n": int(len(frame))}
+        act = activity.drop_duplicates("address").set_index("address").n_tx
+        n_tx = frame.address.map(act)
+        return {
+            "n": int(len(frame)),
+            "n_zero_recorded_transactions": int((n_tx == 0).sum()),
+            "n_without_activity_row": int(n_tx.isna().sum()),
+            "n_active": int((n_tx > 0).sum()),
+        }
+
+    results["activity_coverage"] = {
+        "fleet": n_zero(fleet, data["activity"]),
+        "solo": n_zero(solo, data["activity"]),
+    }
+    if have_malicious:
+        results["activity_coverage"]["adversarial"] = n_zero(malicious, data["hop_activity"])
+    if have_malicious and len(data["activity"]) and len(data["hop_activity"]):
+        behavioural = benign_detectors["behavioural"]
+        classic = benign_detectors["classic_rules"]
+        conditional = evaluation.activity_conditional_table(
+            fleet, malicious, data["activity"], data["hop_activity"],
+            benign_detectors, malicious_detectors,
+            refit={
+                "behavioural": lambda act: heuristics.BehaviouralSimilarityHeuristic(
+                    act, eps=behavioural.eps, min_samples=behavioural.min_samples
+                ),
+                "classic_rules": lambda act: heuristics.ClassicRulesHeuristic(
+                    act, **classic.params
+                ),
+            },
+            n_boot=n_boot, seed=SEED,
+        )
+        conditional.to_csv(config.results("activity_conditional.csv"), index=False)
+        results["activity_conditional"] = conditional.to_dict("records")
+        print("\n=== H3 / H4 on addresses with recorded activity ===")
+        print(conditional.to_string(index=False))
+
+    # --- (d) cluster-size AUC under three choices of population
+    if have_malicious:
+        m_shared = malicious_detectors["shared_funder"]
+        comparisons = {
+            "all control vs all adversarial": (merged, malicious),
+            "fleet instances vs all adversarial": (fleet, malicious),
+            "resolved fleet vs resolved adversarial": (fleet_eval, malicious_eval),
+        }
+        rows = []
+        for name, (b, m) in comparisons.items():
+            rows.append(
+                {
+                    "comparison": name,
+                    **evaluation.cluster_size_auc(
+                        shared.cluster_sizes(b.address), m_shared.cluster_sizes(m.address)
+                    ),
+                }
+            )
+        auc = pd.DataFrame(rows)
+        auc.to_csv(config.results("cluster_size_auc.csv"), index=False)
+        results["cluster_size_auc"] = auc.to_dict("records")
+        # An unresolved address still has a cluster if it funded someone else.
+        results["unresolved_addresses_in_funding_graph"] = {
+            "control": int(sum(
+                a in shared.clusters for a in merged[merged.first_funder.isna()].address
+            )),
+            "adversarial": int(sum(
+                a in m_shared.clusters
+                for a in malicious[malicious.first_funder.isna()].address
+            )),
+        }
+        print("\n=== cluster-size AUC ===")
+        print(auc.to_string(index=False))
+
+    # --- (e) the negative control on both denominators, clustered by funder
+    solo_table = evaluation.solo_rate_table(h1, solo, n_boot=n_boot, seed=SEED)
+    solo_table.to_csv(config.results("solo_h1.csv"), index=False)
+    results["solo_h1"] = solo_table.to_dict("records")
+    print("\n=== single-agent H1 rate ===")
+    print(solo_table.to_string(index=False))
+
+    # --- (f) does the excl.-largest interval depend on the seed?
+    seeds = evaluation.seed_sensitivity(
+        h1,
+        {
+            "fleet excl. largest operator, all addresses": fleet_excl,
+            "fleet excl. largest operator, resolved funder only": funded(fleet_excl),
+        },
+        seeds=SENSITIVITY_SEEDS,
+        n_boot=n_boot,
+    )
+    seeds.to_csv(config.results("h1_excl_largest_seeds.csv"), index=False)
+    results["h1_excl_largest_seeds"] = seeds.to_dict("records")
+    print("\n=== H1 excl. largest operator, by seed ===")
+    print(seeds.to_string(index=False))
+
+    # --- threshold sweep on the resolved basis, with and without the largest
+    ks_swept = [int(k) for k in sweep.k]
+    resolved = evaluation.threshold_sweep(
+        make_benign_flag, fleet_eval,
+        make_malicious_flag if have_malicious else None,
+        malicious_eval, ks=ks_swept,
+    )
+    resolved_excl = evaluation.threshold_sweep(
+        make_benign_flag, funded(fleet_excl), ks=ks_swept
+    )
+    all_excl = evaluation.threshold_sweep(make_benign_flag, fleet_excl, ks=ks_swept)
+    table = pd.DataFrame(
+        {
+            "k": resolved.k,
+            "n_benign": resolved.n_benign,
+            "n_benign_flagged": resolved.n_benign_flagged,
+            "FPR": resolved.FPR,
+            "n_benign_excl_largest": resolved_excl.n_benign,
+            "n_benign_flagged_excl_largest": resolved_excl.n_benign_flagged,
+            "FPR_excl_largest": resolved_excl.FPR,
+            "n_benign_all": sweep.n_benign,
+            "n_benign_flagged_all": sweep.n_benign_flagged,
+            "FPR_all": sweep.FPR,
+            "n_benign_all_excl_largest": all_excl.n_benign,
+            "n_benign_flagged_all_excl_largest": all_excl.n_benign_flagged,
+            "FPR_all_excl_largest": all_excl.FPR,
+        }
+    )
+    sweep_summary: dict[str, Any] = {
+        "min_FPR_excl_largest_resolved": float(table.FPR_excl_largest.min()),
+        "k_at_min_FPR_excl_largest_resolved": [
+            int(k) for k in table.k[table.FPR_excl_largest == table.FPR_excl_largest.min()]
+        ],
+        "min_FPR_resolved": float(table.FPR.min()),
+    }
+    if "TPR" in resolved.columns:
+        table["n_malicious"] = resolved.n_malicious
+        table["n_malicious_flagged"] = resolved.n_malicious_flagged
+        table["TPR"] = resolved.TPR
+        table["n_malicious_all"] = sweep.n_malicious
+        table["n_malicious_flagged_all"] = sweep.n_malicious_flagged
+        table["TPR_all"] = sweep.TPR
+        table["balanced_accuracy"] = (table.TPR + 1 - table.FPR) / 2
+        table["balanced_accuracy_excl_largest"] = (table.TPR + 1 - table.FPR_excl_largest) / 2
+        table["balanced_accuracy_all"] = (table.TPR_all + 1 - table.FPR_all) / 2
+
+        def ks(mask: pd.Series) -> list[int]:
+            return [int(k) for k in table.k[mask]]
+
+        sweep_summary.update(
+            {
+                "k_where_FPR_below_TPR_resolved": ks(table.FPR < table.TPR),
+                "k_where_FPR_below_TPR_excl_largest_resolved": ks(
+                    table.FPR_excl_largest < table.TPR
+                ),
+                "k_where_balanced_accuracy_above_half_resolved": ks(
+                    table.balanced_accuracy > 0.5
+                ),
+                "k_where_balanced_accuracy_above_half_all_addresses": ks(
+                    table.balanced_accuracy_all > 0.5
+                ),
+                "max_balanced_accuracy_resolved": float(table.balanced_accuracy.max()),
+                "max_balanced_accuracy_excl_largest_resolved": float(
+                    table.balanced_accuracy_excl_largest.max()
+                ),
+            }
+        )
+    table.to_csv(config.results("threshold_sweep_resolved.csv"), index=False)
+    results["sweep_summary"] = sweep_summary
+
+    # --- operator-level H1 on both operator denominators
+    results["operator_level_h1"] = {
+        "all_fleet_operators": evaluation.operator_fpr(h1, fleet),
+        "operators_with_resolved_instance": evaluation.operator_fpr(h1, fleet_eval),
+        "excl_largest_all_fleet_operators": evaluation.operator_fpr(h1, fleet_excl),
+    }
+
+    # --- who is infrastructure-funded, and which flags come from where
+    rows = []
+    for name, frame in (("fleet", fleet), ("solo", solo)):
+        for kind, part in frame.groupby("kind"):
+            flagged, n = evaluation.flag_rate(h1, part.address)
+            rows.append(
+                {
+                    "population": name,
+                    "regime": kind,
+                    "n": n,
+                    "share_of_population": n / len(frame),
+                    "flagged": flagged,
+                    "fpr": flagged / n if n else float("nan"),
+                }
+            )
+    by_population = pd.DataFrame(rows)
+    by_population.to_csv(config.results("regime_by_population.csv"), index=False)
+    results["regime_by_population"] = by_population.to_dict("records")
+
+    # --- the Figure 1 fleet, and what each heuristic says about it
+    star = None
+    try:
+        star = funders.representative_fleet_operator(merged)
+        members = merged[merged.operator == star]
+        drawn = members[members.first_funder.notna()]
+        results["fig1_operator"] = {
+            "operator": star,
+            "n_instances": int(len(members)),
+            "n_resolved_instances": int(len(drawn)),
+            "n_funders": int(drawn.first_funder.nunique()),
+            "flagged": {
+                name: int(sum(detector.flag_fn()(a) for a in members.address))
+                for name, detector in benign_detectors.items()
+            },
+        }
+    except ValueError as exc:
+        results["fig1_operator"] = {"error": str(exc)}
+
+    # --- registry and funding provenance facts quoted in the data sections
+    services = load_progress(config.raw("olas_services.parquet"))
+    if len(services):
+        of_interest = {"largest_operator": largest} if largest is not None else {}
+        if star is not None:
+            of_interest["fig1_operator"] = star
+        results["registry_facts"] = benign_mod.registry_facts(
+            services, load_progress(config.raw("bonds.parquet")), merged, of_interest
+        )
+    results["funding_profile"] = {
+        "control": funders.funding_profile(data["first_funders"], data["activity"]),
+        "control_fleet": funders.funding_profile(
+            _members_only(data["first_funders"], fleet), data["activity"]
+        ),
+    }
+    if len(malicious) and len(data["hop_first_funders"]):
+        results["funding_profile"]["adversarial"] = funders.funding_profile(
+            data["hop_first_funders"], data["hop_activity"]
+        )
 
 
 def _read_controls(controls: pd.DataFrame) -> str:

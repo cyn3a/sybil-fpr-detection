@@ -40,8 +40,8 @@
     },
     {
       "kind": "singleton",
-      "funders": 810,
-      "addresses": 810,
+      "funders": 809,
+      "addresses": 809,
       "max_cluster": 1,
       "median_op_ratio": 1.0
     }
@@ -51,10 +51,10 @@
     "min_operators_infra": 5
   },
   "shared_funder_checks": {
-    "n_funded_addresses": 1703,
-    "share_services_single_funder": 0.9994065281899109,
+    "n_funded_addresses": 1702,
+    "share_services_single_funder": 0.9994061757719715,
     "share_multiagent_services_single_funder": 0.8333333333333334,
-    "share_operators_single_funder": 0.990204081632653,
+    "share_operators_single_funder": 0.9901960784313726,
     "share_multiagent_operators_single_funder": 0.8125,
     "n_multiagent_operators": 64
   },
@@ -71,29 +71,48 @@
         "lifespan_days": 21.32008101851852
       },
       "rest": {
-        "n_tx": 465.0,
+        "n_tx": 462.0,
+        "n_counterparties": 2.0,
+        "lifespan_days": 26.694791666666667
+      }
+    },
+    "comparison_all_remaining": {
+      "big_fleet": {
+        "n_tx": 1000.0,
+        "n_counterparties": 2.0,
+        "lifespan_days": 21.32008101851852
+      },
+      "rest": {
+        "n_tx": 265.0,
         "n_counterparties": 2.0,
         "lifespan_days": 26.707725694444445
       }
     },
+    "zero_activity_all_remaining": 0.047193877551020405,
+    "n_all_remaining": 1568,
+    "n_all_remaining_without_activity_row": 0,
+    "record_cap": 1000,
+    "share_at_record_cap_fleet": 0.9488054607508533,
+    "share_at_record_cap_resolved_remaining": 0.37828246983676367,
+    "share_at_record_cap_all_remaining": 0.34119897959183676,
     "n_sampled_fleet": 293,
-    "n_sampled_other": 1410,
+    "n_sampled_other": 1409,
     "median_ratios": {
-      "n_tx": 2.150537634408602,
+      "n_tx": 2.1645021645021645,
       "n_counterparties": 1.0,
-      "lifespan_days": 0.7982739250221285
+      "lifespan_days": 0.7986607007366362
     },
     "dormant_threshold": 0.5,
     "ratio_threshold": 0.25
   },
   "matched_sample_n": 648,
   "fleet_summary": {
-    "n_addresses": 1862,
-    "n_services": 1838,
-    "n_operators": 1284,
+    "n_addresses": 1861,
+    "n_services": 1837,
+    "n_operators": 1283,
     "n_fleet_addresses": 648,
     "n_fleet_operators": 70,
-    "n_solo_addresses": 1214,
+    "n_solo_addresses": 1213,
     "fleet_size_mean": 9.257142857142858,
     "fleet_size_median": 3.0,
     "fleet_size_max": 293
@@ -104,16 +123,16 @@
       "params": "shared_funder(k=5, size_basis=component)",
       "coverage_conditional": true,
       "n_benign_excluded": 102,
-      "n_malicious_excluded": 1840,
+      "n_malicious_excluded": 1126,
       "n_benign": 546,
       "n_benign_flagged": 442,
       "FPR": 0.8095238095238095,
-      "n_malicious": 3077,
-      "n_malicious_flagged": 2468,
-      "TPR": 0.8020799480013,
-      "precision_sampled": 0.8481099656357388,
-      "ci_lo": 0.48759542653032634,
-      "ci_hi": 0.9197621123263062,
+      "n_malicious": 3071,
+      "n_malicious_flagged": 2467,
+      "TPR": 0.8033213936828395,
+      "precision_sampled": 0.8480577518047439,
+      "ci_lo": 0.4816471287801563,
+      "ci_hi": 0.9191510620582138,
       "n_clusters": 68,
       "operator_fpr": 0.39705882352941174,
       "n_operators_flagged": 27,
@@ -124,16 +143,16 @@
       "params": "cofunding_window(window_hours=24, min_group=5)",
       "coverage_conditional": true,
       "n_benign_excluded": 102,
-      "n_malicious_excluded": 1840,
+      "n_malicious_excluded": 1126,
       "n_benign": 546,
       "n_benign_flagged": 315,
       "FPR": 0.5769230769230769,
-      "n_malicious": 3077,
+      "n_malicious": 3071,
       "n_malicious_flagged": 1028,
-      "TPR": 0.3340916477088073,
+      "TPR": 0.33474438293715403,
       "precision_sampled": 0.7654504839910647,
-      "ci_lo": 0.020829028925619834,
-      "ci_hi": 0.8112010065674954,
+      "ci_lo": 0.0205761316872428,
+      "ci_hi": 0.8101851851851852,
       "n_clusters": 68,
       "operator_fpr": 0.058823529411764705,
       "n_operators_flagged": 4,
@@ -148,12 +167,12 @@
       "n_benign": 648,
       "n_benign_flagged": 620,
       "FPR": 0.9567901234567902,
-      "n_malicious": 4917,
-      "n_malicious_flagged": 4719,
-      "TPR": 0.959731543624161,
-      "precision_sampled": 0.883873384528938,
-      "ci_lo": 0.8659242060236728,
-      "ci_hi": 0.9849548611111111,
+      "n_malicious": 4197,
+      "n_malicious_flagged": 4015,
+      "TPR": 0.9566356921610675,
+      "precision_sampled": 0.866235167206041,
+      "ci_lo": 0.862928173894781,
+      "ci_hi": 0.9850001441753171,
       "n_clusters": 70,
       "operator_fpr": 0.9857142857142858,
       "n_operators_flagged": 69,
@@ -168,12 +187,12 @@
       "n_benign": 648,
       "n_benign_flagged": 88,
       "FPR": 0.13580246913580246,
-      "n_malicious": 4917,
+      "n_malicious": 4197,
       "n_malicious_flagged": 148,
-      "TPR": 0.030099654260728085,
+      "TPR": 0.03526328329759352,
       "precision_sampled": 0.6271186440677966,
-      "ci_lo": 0.005442458516982111,
-      "ci_hi": 0.4655638928828173,
+      "ci_lo": 0.00546448087431694,
+      "ci_hi": 0.4659183963916621,
       "n_clusters": 70,
       "operator_fpr": 0.11428571428571428,
       "n_operators_flagged": 8,
@@ -184,16 +203,16 @@
       "params": "tracerank(percentile=50.0, alpha=0.85)",
       "coverage_conditional": true,
       "n_benign_excluded": 102,
-      "n_malicious_excluded": 1840,
+      "n_malicious_excluded": 1126,
       "n_benign": 546,
       "n_benign_flagged": 533,
       "FPR": 0.9761904761904762,
-      "n_malicious": 3077,
+      "n_malicious": 3071,
       "n_malicious_flagged": 1549,
-      "TPR": 0.5034124146896327,
+      "TPR": 0.5043959622272876,
       "precision_sampled": 0.7439961575408262,
-      "ci_lo": 0.9199961832061069,
-      "ci_hi": 0.9927361873415275,
+      "ci_lo": 0.920148288973384,
+      "ci_hi": 0.9927734241241329,
       "n_clusters": 68,
       "operator_fpr": 0.9117647058823529,
       "n_operators_flagged": 62,
@@ -221,9 +240,9 @@
     },
     {
       "regime": "singleton",
-      "n": 810,
+      "n": 809,
       "flagged": 5,
-      "fpr": 0.006172839506172839
+      "fpr": 0.006180469715698393
     },
     {
       "regime": "unfunded",
@@ -265,26 +284,26 @@
       "n": 648,
       "flagged": 442,
       "fpr": 0.6820987654320988,
-      "ci_lo": 0.27198532645635926,
-      "ci_hi": 0.8817101362658378,
+      "ci_lo": 0.2742461430575035,
+      "ci_hi": 0.8857407727965542,
       "n_clusters": 70
     },
     {
       "analysis": "solo (negative control)",
-      "n": 1214,
+      "n": 1213,
       "flagged": 285,
-      "fpr": 0.23476112026359144,
-      "ci_lo": 0.21087314662273476,
-      "ci_hi": 0.25947281713344317,
-      "n_clusters": 1214
+      "fpr": 0.23495465787304204,
+      "ci_lo": 0.2110469909315746,
+      "ci_hi": 0.2588623248145095,
+      "n_clusters": 1213
     },
     {
       "analysis": "fleet, excl. largest",
       "n": 355,
       "flagged": 149,
       "fpr": 0.4197183098591549,
-      "ci_lo": 0.23697916666666666,
-      "ci_hi": 0.6408495846876129,
+      "ci_lo": 0.23769790876405977,
+      "ci_hi": 0.6366462123784227,
       "n_clusters": 69
     },
     {
@@ -292,8 +311,8 @@
       "n": 633,
       "flagged": 427,
       "fpr": 0.674565560821485,
-      "ci_lo": 0.2465203622278057,
-      "ci_hi": 0.8867490757764855,
+      "ci_lo": 0.24801976746680396,
+      "ci_hi": 0.8852313167259787,
       "n_clusters": 70
     },
     {
@@ -301,12 +320,896 @@
       "n": 505,
       "flagged": 418,
       "fpr": 0.8277227722772277,
-      "ci_lo": 0.4550561797752809,
-      "ci_hi": 0.9343348445942331,
+      "ci_lo": 0.45697755960729314,
+      "ci_hi": 0.9337707119273314,
       "n_clusters": 56
     }
   ],
   "control_reading": "fleets flagged at 68.2% vs solo at 23.5% \u2014 fleet structure specifically is the cause. Lead with fleet collapse.",
   "sweep_rows": 49,
-  "no_safe_threshold": true
+  "no_safe_threshold": true,
+  "largest_operator": {
+    "operator": "0x7e8c636fbd0d9085c112680d8c3fde701452dcb5",
+    "n_instances": 293,
+    "n_resolved_instances": 293,
+    "share_of_fleet_addresses": 0.4521604938271605,
+    "share_of_all_addresses": 0.15744223535733476
+  },
+  "balanced_accuracy": [
+    {
+      "heuristic": "shared_funder",
+      "coverage_conditional": true,
+      "n_benign": 546,
+      "n_malicious": 3071,
+      "FPR": 0.8095238095238095,
+      "TPR": 0.8033213936828395,
+      "balanced_accuracy": 0.49689879207951504,
+      "fpr_minus_tpr": 0.0062024158409700325,
+      "n_control_clusters": 68,
+      "n_adversarial_clusters": 118,
+      "n_boot": 10000,
+      "seed": 42,
+      "fpr_ci_lo": 0.4816471287801563,
+      "fpr_ci_hi": 0.9191510620582138,
+      "tpr_ci_lo": 0.7217775153136261,
+      "tpr_ci_hi": 0.8732550554990522,
+      "ba_ci_lo": 0.4259416119564925,
+      "ba_ci_hi": 0.6693090875053729,
+      "diff_ci_lo": -0.3386181750107458,
+      "diff_ci_hi": 0.14811677608701512,
+      "significantly_below_chance": false,
+      "significantly_above_chance": false
+    },
+    {
+      "heuristic": "cofunding_window",
+      "coverage_conditional": true,
+      "n_benign": 546,
+      "n_malicious": 3071,
+      "FPR": 0.5769230769230769,
+      "TPR": 0.33474438293715403,
+      "balanced_accuracy": 0.37891065300703863,
+      "fpr_minus_tpr": 0.24217869398592284,
+      "n_control_clusters": 68,
+      "n_adversarial_clusters": 118,
+      "n_boot": 10000,
+      "seed": 42,
+      "fpr_ci_lo": 0.0205761316872428,
+      "fpr_ci_hi": 0.8101851851851852,
+      "tpr_ci_lo": 0.20386610500782135,
+      "tpr_ci_hi": 0.47960847263279793,
+      "ba_ci_lo": 0.23340358266643793,
+      "ba_ci_hi": 0.6877308184568929,
+      "diff_ci_lo": -0.3754616369137858,
+      "diff_ci_hi": 0.5331928346671241,
+      "significantly_below_chance": false,
+      "significantly_above_chance": false
+    },
+    {
+      "heuristic": "behavioural",
+      "coverage_conditional": false,
+      "n_benign": 648,
+      "n_malicious": 4197,
+      "FPR": 0.9567901234567902,
+      "TPR": 0.9566356921610675,
+      "balanced_accuracy": 0.49992278435213866,
+      "fpr_minus_tpr": 0.000154431295722679,
+      "n_control_clusters": 70,
+      "n_adversarial_clusters": 118,
+      "n_boot": 10000,
+      "seed": 42,
+      "fpr_ci_lo": 0.862928173894781,
+      "fpr_ci_hi": 0.9850001441753171,
+      "tpr_ci_lo": 0.9330974456831269,
+      "tpr_ci_hi": 0.9734452497131373,
+      "ba_ci_lo": 0.48098806382986814,
+      "ba_ci_hi": 0.5473910915434445,
+      "diff_ci_lo": -0.09478218308688893,
+      "diff_ci_hi": 0.038023872340263706,
+      "significantly_below_chance": false,
+      "significantly_above_chance": false
+    },
+    {
+      "heuristic": "classic_rules",
+      "coverage_conditional": false,
+      "n_benign": 648,
+      "n_malicious": 4197,
+      "FPR": 0.13580246913580246,
+      "TPR": 0.03526328329759352,
+      "balanced_accuracy": 0.4497304070808955,
+      "fpr_minus_tpr": 0.10053918583820895,
+      "n_control_clusters": 70,
+      "n_adversarial_clusters": 118,
+      "n_boot": 10000,
+      "seed": 42,
+      "fpr_ci_lo": 0.00546448087431694,
+      "fpr_ci_hi": 0.4659183963916621,
+      "tpr_ci_lo": 0.01014963991576601,
+      "tpr_ci_hi": 0.06986719101123594,
+      "ba_ci_lo": 0.2841563988825224,
+      "ba_ci_hi": 0.5228456583138669,
+      "diff_ci_lo": -0.0456913166277337,
+      "diff_ci_hi": 0.431687202234955,
+      "significantly_below_chance": false,
+      "significantly_above_chance": false
+    },
+    {
+      "heuristic": "tracerank",
+      "coverage_conditional": true,
+      "n_benign": 546,
+      "n_malicious": 3071,
+      "FPR": 0.9761904761904762,
+      "TPR": 0.5043959622272876,
+      "balanced_accuracy": 0.2641027430184057,
+      "fpr_minus_tpr": 0.4717945139631886,
+      "n_control_clusters": 68,
+      "n_adversarial_clusters": 118,
+      "n_boot": 10000,
+      "seed": 42,
+      "fpr_ci_lo": 0.920148288973384,
+      "fpr_ci_hi": 0.9927734241241329,
+      "tpr_ci_lo": 0.37937416316433403,
+      "tpr_ci_hi": 0.6287203128022467,
+      "ba_ci_lo": 0.2029725009800787,
+      "ba_ci_hi": 0.3337662813861896,
+      "diff_ci_lo": 0.3324674372276208,
+      "diff_ci_hi": 0.5940549980398424,
+      "significantly_below_chance": true,
+      "significantly_above_chance": false
+    }
+  ],
+  "per_heuristic_excl_largest": [
+    {
+      "heuristic": "shared_funder",
+      "params": "shared_funder(k=5, size_basis=component)",
+      "coverage_conditional": true,
+      "n_benign_excluded": 102,
+      "n_malicious_excluded": 1126,
+      "n_benign": 253,
+      "n_benign_flagged": 149,
+      "FPR": 0.5889328063241107,
+      "n_malicious": 3071,
+      "n_malicious_flagged": 2467,
+      "TPR": 0.8033213936828395,
+      "precision_sampled": 0.9430428134556575,
+      "ci_lo": 0.4409090909090909,
+      "ci_hi": 0.7050359712230215,
+      "n_clusters": 67,
+      "operator_fpr": 0.3880597014925373,
+      "n_operators_flagged": 26,
+      "n_operators": 67,
+      "balanced_accuracy": 0.6071942936793644,
+      "ba_ci_lo": 0.5354188831732606,
+      "ba_ci_hi": 0.6892118083646654
+    },
+    {
+      "heuristic": "cofunding_window",
+      "params": "cofunding_window(window_hours=24, min_group=5)",
+      "coverage_conditional": true,
+      "n_benign_excluded": 102,
+      "n_malicious_excluded": 1126,
+      "n_benign": 253,
+      "n_benign_flagged": 25,
+      "FPR": 0.09881422924901186,
+      "n_malicious": 3071,
+      "n_malicious_flagged": 1028,
+      "TPR": 0.33474438293715403,
+      "precision_sampled": 0.976258309591643,
+      "ci_lo": 0.0,
+      "ci_hi": 0.2166847826086954,
+      "n_clusters": 67,
+      "operator_fpr": 0.04477611940298507,
+      "n_operators_flagged": 3,
+      "n_operators": 67,
+      "balanced_accuracy": 0.6179650768440711,
+      "ba_ci_lo": 0.5279530380800813,
+      "ba_ci_hi": 0.710072413920606
+    },
+    {
+      "heuristic": "behavioural",
+      "params": "behavioural(eps=0.5, min_samples=5)",
+      "coverage_conditional": false,
+      "n_benign_excluded": 0,
+      "n_malicious_excluded": 0,
+      "n_benign": 355,
+      "n_benign_flagged": 327,
+      "FPR": 0.9211267605633803,
+      "n_malicious": 4197,
+      "n_malicious_flagged": 4015,
+      "TPR": 0.9566356921610675,
+      "precision_sampled": 0.9246890833717181,
+      "ci_lo": 0.8415094339622642,
+      "ci_hi": 0.9664697034808767,
+      "n_clusters": 69,
+      "operator_fpr": 0.9855072463768116,
+      "n_operators_flagged": 68,
+      "n_operators": 69,
+      "balanced_accuracy": 0.5177544657988435,
+      "ba_ci_lo": 0.4914411737217039,
+      "ba_ci_hi": 0.5580586603290902
+    },
+    {
+      "heuristic": "classic_rules",
+      "params": "classic_rules(max_age_days=90, max_counterparties=5, max_gap_cv=0.5)",
+      "coverage_conditional": false,
+      "n_benign_excluded": 0,
+      "n_malicious_excluded": 0,
+      "n_benign": 355,
+      "n_benign_flagged": 88,
+      "FPR": 0.24788732394366197,
+      "n_malicious": 4197,
+      "n_malicious_flagged": 148,
+      "TPR": 0.03526328329759352,
+      "precision_sampled": 0.6271186440677966,
+      "ci_lo": 0.013986013986013986,
+      "ci_hi": 0.5208355125523012,
+      "n_clusters": 69,
+      "operator_fpr": 0.11594202898550725,
+      "n_operators_flagged": 8,
+      "n_operators": 69,
+      "balanced_accuracy": 0.3936879796769657,
+      "ba_ci_lo": 0.2551169630395324,
+      "ba_ci_hi": 0.5170676359066961
+    },
+    {
+      "heuristic": "tracerank",
+      "params": "tracerank(percentile=50.0, alpha=0.85)",
+      "coverage_conditional": true,
+      "n_benign_excluded": 102,
+      "n_malicious_excluded": 1126,
+      "n_benign": 253,
+      "n_benign_flagged": 240,
+      "FPR": 0.9486166007905138,
+      "n_malicious": 3071,
+      "n_malicious_flagged": 1549,
+      "TPR": 0.5043959622272876,
+      "precision_sampled": 0.8658468418110676,
+      "ci_lo": 0.9085977194848163,
+      "ci_hi": 0.9789923311982135,
+      "n_clusters": 67,
+      "operator_fpr": 0.9104477611940298,
+      "n_operators_flagged": 61,
+      "n_operators": 67,
+      "balanced_accuracy": 0.2778896807183869,
+      "ba_ci_lo": 0.2136151921616513,
+      "ba_ci_hi": 0.34326870011745864
+    }
+  ],
+  "activity_coverage": {
+    "fleet": {
+      "n": 648,
+      "n_zero_recorded_transactions": 22,
+      "n_without_activity_row": 0,
+      "n_active": 626
+    },
+    "solo": {
+      "n": 1213,
+      "n_zero_recorded_transactions": 52,
+      "n_without_activity_row": 0,
+      "n_active": 1161
+    },
+    "adversarial": {
+      "n": 4197,
+      "n_zero_recorded_transactions": 1549,
+      "n_without_activity_row": 0,
+      "n_active": 2648
+    }
+  },
+  "activity_conditional": [
+    {
+      "variant": "existing_flags",
+      "heuristic": "behavioural",
+      "n_benign": 626,
+      "n_benign_flagged": 598,
+      "FPR": 0.9552715654952076,
+      "n_malicious": 2648,
+      "n_malicious_flagged": 2466,
+      "TPR": 0.9312688821752266,
+      "ci_lo": 0.851307471671054,
+      "ci_hi": 0.9851851851851852,
+      "n_clusters": 69,
+      "operator_fpr": 0.9565217391304348,
+      "n_operators_flagged": 66,
+      "n_operators": 69,
+      "balanced_accuracy": 0.4879986583400095,
+      "ba_ci_lo": 0.4665640972655429,
+      "ba_ci_hi": 0.5402961270453319,
+      "n_adversarial_clusters": 115,
+      "n_boot": 10000,
+      "seed": 42
+    },
+    {
+      "variant": "existing_flags",
+      "heuristic": "classic_rules",
+      "n_benign": 626,
+      "n_benign_flagged": 88,
+      "FPR": 0.14057507987220447,
+      "n_malicious": 2648,
+      "n_malicious_flagged": 148,
+      "TPR": 0.055891238670694864,
+      "ci_lo": 0.005459384564480106,
+      "ci_hi": 0.48419435523715404,
+      "n_clusters": 69,
+      "operator_fpr": 0.11594202898550725,
+      "n_operators_flagged": 8,
+      "n_operators": 69,
+      "balanced_accuracy": 0.4576580793992452,
+      "ba_ci_lo": 0.283912559054473,
+      "ba_ci_hi": 0.5413160908803072,
+      "n_adversarial_clusters": 115,
+      "n_boot": 10000,
+      "seed": 42
+    },
+    {
+      "variant": "refit_active",
+      "heuristic": "behavioural",
+      "n_benign": 626,
+      "n_benign_flagged": 598,
+      "FPR": 0.9552715654952076,
+      "n_malicious": 2648,
+      "n_malicious_flagged": 2487,
+      "TPR": 0.9391993957703928,
+      "ci_lo": 0.851307471671054,
+      "ci_hi": 0.9851851851851852,
+      "n_clusters": 69,
+      "operator_fpr": 0.9565217391304348,
+      "n_operators_flagged": 66,
+      "n_operators": 69,
+      "balanced_accuracy": 0.4919639151375926,
+      "ba_ci_lo": 0.47191819232932747,
+      "ba_ci_hi": 0.5442368593487685,
+      "n_adversarial_clusters": 115,
+      "n_boot": 10000,
+      "seed": 42
+    },
+    {
+      "variant": "refit_active",
+      "heuristic": "classic_rules",
+      "n_benign": 626,
+      "n_benign_flagged": 88,
+      "FPR": 0.14057507987220447,
+      "n_malicious": 2648,
+      "n_malicious_flagged": 148,
+      "TPR": 0.055891238670694864,
+      "ci_lo": 0.005459384564480106,
+      "ci_hi": 0.48419435523715404,
+      "n_clusters": 69,
+      "operator_fpr": 0.11594202898550725,
+      "n_operators_flagged": 8,
+      "n_operators": 69,
+      "balanced_accuracy": 0.4576580793992452,
+      "ba_ci_lo": 0.283912559054473,
+      "ba_ci_hi": 0.5413160908803072,
+      "n_adversarial_clusters": 115,
+      "n_boot": 10000,
+      "seed": 42
+    }
+  ],
+  "cluster_size_auc": [
+    {
+      "comparison": "all control vs all adversarial",
+      "n_benign": 1861,
+      "n_malicious": 4197,
+      "auc_raw": 0.5579426055585621,
+      "auc_folded": 0.5579426055585621
+    },
+    {
+      "comparison": "fleet instances vs all adversarial",
+      "n_benign": 648,
+      "n_malicious": 4197,
+      "auc_raw": 0.3862538129822301,
+      "auc_folded": 0.6137461870177698
+    },
+    {
+      "comparison": "resolved fleet vs resolved adversarial",
+      "n_benign": 546,
+      "n_malicious": 3071,
+      "auc_raw": 0.39881354941595903,
+      "auc_folded": 0.601186450584041
+    }
+  ],
+  "unresolved_addresses_in_funding_graph": {
+    "control": 0,
+    "adversarial": 157
+  },
+  "solo_h1": [
+    {
+      "basis": "all single-agent addresses",
+      "n": 1213,
+      "flagged": 285,
+      "rate": 0.23495465787304204,
+      "ci_lo_by_operator": 0.2110469909315746,
+      "ci_hi_by_operator": 0.2588623248145095,
+      "n_operator_clusters": 1213,
+      "ci_lo_by_funder": 0.14311590126403945,
+      "ci_hi_by_funder": 0.32426520488973287,
+      "n_funder_clusters": 918,
+      "n_boot": 10000,
+      "seed": 42
+    },
+    {
+      "basis": "resolved funder only",
+      "n": 1156,
+      "flagged": 285,
+      "rate": 0.24653979238754326,
+      "ci_lo_by_operator": 0.222318339100346,
+      "ci_hi_by_operator": 0.27162629757785467,
+      "n_operator_clusters": 1156,
+      "ci_lo_by_funder": 0.15076006684025847,
+      "ci_hi_by_funder": 0.34127640051684793,
+      "n_funder_clusters": 861,
+      "n_boot": 10000,
+      "seed": 42
+    }
+  ],
+  "h1_excl_largest_seeds": [
+    {
+      "basis": "fleet excl. largest operator, all addresses",
+      "seed": 0,
+      "n": 355,
+      "fpr": 0.4197183098591549,
+      "ci_lo": 0.23283783783783785,
+      "ci_hi": 0.6351362355841182,
+      "n_clusters": 69,
+      "n_boot": 10000
+    },
+    {
+      "basis": "fleet excl. largest operator, all addresses",
+      "seed": 1,
+      "n": 355,
+      "fpr": 0.4197183098591549,
+      "ci_lo": 0.2345918317256952,
+      "ci_hi": 0.635417537625418,
+      "n_clusters": 69,
+      "n_boot": 10000
+    },
+    {
+      "basis": "fleet excl. largest operator, all addresses",
+      "seed": 2,
+      "n": 355,
+      "fpr": 0.4197183098591549,
+      "ci_lo": 0.2374991754617414,
+      "ci_hi": 0.634875088904694,
+      "n_clusters": 69,
+      "n_boot": 10000
+    },
+    {
+      "basis": "fleet excl. largest operator, all addresses",
+      "seed": 3,
+      "n": 355,
+      "fpr": 0.4197183098591549,
+      "ci_lo": 0.23845744680851066,
+      "ci_hi": 0.6332290646809963,
+      "n_clusters": 69,
+      "n_boot": 10000
+    },
+    {
+      "basis": "fleet excl. largest operator, all addresses",
+      "seed": 42,
+      "n": 355,
+      "fpr": 0.4197183098591549,
+      "ci_lo": 0.23769790876405977,
+      "ci_hi": 0.6366462123784227,
+      "n_clusters": 69,
+      "n_boot": 10000
+    },
+    {
+      "basis": "fleet excl. largest operator, resolved funder only",
+      "seed": 0,
+      "n": 253,
+      "fpr": 0.5889328063241107,
+      "ci_lo": 0.4368380831992646,
+      "ci_hi": 0.7079075278488894,
+      "n_clusters": 67,
+      "n_boot": 10000
+    },
+    {
+      "basis": "fleet excl. largest operator, resolved funder only",
+      "seed": 1,
+      "n": 253,
+      "fpr": 0.5889328063241107,
+      "ci_lo": 0.43867717643164517,
+      "ci_hi": 0.7052648077874938,
+      "n_clusters": 67,
+      "n_boot": 10000
+    },
+    {
+      "basis": "fleet excl. largest operator, resolved funder only",
+      "seed": 2,
+      "n": 253,
+      "fpr": 0.5889328063241107,
+      "ci_lo": 0.4372093023255814,
+      "ci_hi": 0.7038306162573984,
+      "n_clusters": 67,
+      "n_boot": 10000
+    },
+    {
+      "basis": "fleet excl. largest operator, resolved funder only",
+      "seed": 3,
+      "n": 253,
+      "fpr": 0.5889328063241107,
+      "ci_lo": 0.43783659235272143,
+      "ci_hi": 0.7044673539518901,
+      "n_clusters": 67,
+      "n_boot": 10000
+    },
+    {
+      "basis": "fleet excl. largest operator, resolved funder only",
+      "seed": 42,
+      "n": 253,
+      "fpr": 0.5889328063241107,
+      "ci_lo": 0.4409090909090909,
+      "ci_hi": 0.7050359712230215,
+      "n_clusters": 67,
+      "n_boot": 10000
+    }
+  ],
+  "sweep_summary": {
+    "min_FPR_excl_largest_resolved": 0.0,
+    "k_at_min_FPR_excl_largest_resolved": [
+      49,
+      50
+    ],
+    "min_FPR_resolved": 0.5366300366300366,
+    "k_where_FPR_below_TPR_resolved": [
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13
+    ],
+    "k_where_FPR_below_TPR_excl_largest_resolved": [
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      23,
+      24,
+      25,
+      26,
+      27,
+      28,
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      37,
+      38,
+      39,
+      40,
+      41,
+      42,
+      43,
+      44,
+      45,
+      46,
+      47,
+      48,
+      49,
+      50
+    ],
+    "k_where_balanced_accuracy_above_half_resolved": [
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13
+    ],
+    "k_where_balanced_accuracy_above_half_all_addresses": [],
+    "max_balanced_accuracy_resolved": 0.5239592167303011,
+    "max_balanced_accuracy_excl_largest_resolved": 0.7535333085359278
+  },
+  "operator_level_h1": {
+    "all_fleet_operators": {
+      "operator_fpr": 0.38571428571428573,
+      "n_operators_flagged": 27,
+      "n_operators": 70
+    },
+    "operators_with_resolved_instance": {
+      "operator_fpr": 0.39705882352941174,
+      "n_operators_flagged": 27,
+      "n_operators": 68
+    },
+    "excl_largest_all_fleet_operators": {
+      "operator_fpr": 0.37681159420289856,
+      "n_operators_flagged": 26,
+      "n_operators": 69
+    }
+  },
+  "regime_by_population": [
+    {
+      "population": "fleet",
+      "regime": "fleet",
+      "n": 505,
+      "share_of_population": 0.779320987654321,
+      "flagged": 418,
+      "fpr": 0.8277227722772277
+    },
+    {
+      "population": "fleet",
+      "regime": "infrastructure",
+      "n": 15,
+      "share_of_population": 0.023148148148148147,
+      "flagged": 15,
+      "fpr": 1.0
+    },
+    {
+      "population": "fleet",
+      "regime": "mixed",
+      "n": 13,
+      "share_of_population": 0.020061728395061727,
+      "flagged": 9,
+      "fpr": 0.6923076923076923
+    },
+    {
+      "population": "fleet",
+      "regime": "singleton",
+      "n": 13,
+      "share_of_population": 0.020061728395061727,
+      "flagged": 0,
+      "fpr": 0.0
+    },
+    {
+      "population": "fleet",
+      "regime": "unfunded",
+      "n": 102,
+      "share_of_population": 0.1574074074074074,
+      "flagged": 0,
+      "fpr": 0.0
+    },
+    {
+      "population": "solo",
+      "regime": "infrastructure",
+      "n": 242,
+      "share_of_population": 0.19950535861500412,
+      "flagged": 242,
+      "fpr": 1.0
+    },
+    {
+      "population": "solo",
+      "regime": "mixed",
+      "n": 118,
+      "share_of_population": 0.09727947238252267,
+      "flagged": 38,
+      "fpr": 0.3220338983050847
+    },
+    {
+      "population": "solo",
+      "regime": "singleton",
+      "n": 796,
+      "share_of_population": 0.6562242374278648,
+      "flagged": 5,
+      "fpr": 0.00628140703517588
+    },
+    {
+      "population": "solo",
+      "regime": "unfunded",
+      "n": 57,
+      "share_of_population": 0.04699093157460841,
+      "flagged": 0,
+      "fpr": 0.0
+    }
+  ],
+  "fig1_operator": {
+    "operator": "0xf325115ee8b084ffc52e5d5b674c0229d00b4594",
+    "n_instances": 20,
+    "n_resolved_instances": 20,
+    "n_funders": 1,
+    "flagged": {
+      "shared_funder": 20,
+      "cofunding_window": 15,
+      "behavioural": 20,
+      "classic_rules": 0,
+      "tracerank": 20
+    }
+  },
+  "registry_facts": {
+    "n_service_ids_queried": 3783,
+    "n_services_zero_instances": 1924,
+    "n_services_only_reserved_instances": 22,
+    "n_services_with_agent_instance": 1837,
+    "n_services_two_or_more_instances": 8,
+    "n_services_state_name_populated": 0,
+    "n_addresses_in_multi_instance_services": 32,
+    "bonds": {
+      "n_bond_rows_collected": 1837,
+      "n_bonds": 1837,
+      "n_bond_errors_or_missing": 0,
+      "n_bond_zero": 0,
+      "n_bond_exactly_one_base_unit": 1450,
+      "share_exactly_one_base_unit": 0.789330430048993,
+      "largest_operator": {
+        "operator": "0x7e8c636fbd0d9085c112680d8c3fde701452dcb5",
+        "n_bonds": 293,
+        "n_bond_errors_or_missing": 0,
+        "n_bond_zero": 0,
+        "n_bond_exactly_one_base_unit": 293,
+        "share_exactly_one_base_unit": 1.0
+      },
+      "fig1_operator": {
+        "operator": "0xf325115ee8b084ffc52e5d5b674c0229d00b4594",
+        "n_bonds": 20,
+        "n_bond_errors_or_missing": 0,
+        "n_bond_zero": 0,
+        "n_bond_exactly_one_base_unit": 20,
+        "share_exactly_one_base_unit": 1.0
+      }
+    }
+  },
+  "funding_profile": {
+    "control": {
+      "n_addresses": 1861,
+      "n_resolved": 1702,
+      "coverage": 0.9145620634067706,
+      "first_funded_year": {
+        "2022": {
+          "n": 2,
+          "share_of_resolved": 0.0011750881316098707
+        },
+        "2023": {
+          "n": 167,
+          "share_of_resolved": 0.09811985898942421
+        },
+        "2024": {
+          "n": 618,
+          "share_of_resolved": 0.36310223266745006
+        },
+        "2025": {
+          "n": 360,
+          "share_of_resolved": 0.21151586368977673
+        },
+        "2026": {
+          "n": 555,
+          "share_of_resolved": 0.32608695652173914
+        }
+      },
+      "n_with_activity_row": 1861,
+      "n_no_recorded_transactions": 74,
+      "n_at_record_cap": 813
+    },
+    "control_fleet": {
+      "n_addresses": 648,
+      "n_resolved": 546,
+      "coverage": 0.8425925925925926,
+      "first_funded_year": {
+        "2023": {
+          "n": 17,
+          "share_of_resolved": 0.031135531135531136
+        },
+        "2024": {
+          "n": 31,
+          "share_of_resolved": 0.056776556776556776
+        },
+        "2025": {
+          "n": 60,
+          "share_of_resolved": 0.10989010989010989
+        },
+        "2026": {
+          "n": 438,
+          "share_of_resolved": 0.8021978021978022
+        }
+      },
+      "n_with_activity_row": 648,
+      "n_no_recorded_transactions": 22,
+      "n_at_record_cap": 421
+    },
+    "adversarial": {
+      "n_addresses": 4197,
+      "n_resolved": 3071,
+      "coverage": 0.7317131284250655,
+      "first_funded_year": {
+        "2017": {
+          "n": 20,
+          "share_of_resolved": 0.0065125366330185605
+        },
+        "2018": {
+          "n": 80,
+          "share_of_resolved": 0.026050146532074242
+        },
+        "2019": {
+          "n": 17,
+          "share_of_resolved": 0.005535656138065777
+        },
+        "2020": {
+          "n": 217,
+          "share_of_resolved": 0.07066102246825139
+        },
+        "2021": {
+          "n": 2066,
+          "share_of_resolved": 0.6727450341908173
+        },
+        "2022": {
+          "n": 536,
+          "share_of_resolved": 0.17453598176489743
+        },
+        "2023": {
+          "n": 19,
+          "share_of_resolved": 0.006186909801367633
+        },
+        "2024": {
+          "n": 6,
+          "share_of_resolved": 0.0019537609899055682
+        },
+        "2025": {
+          "n": 1,
+          "share_of_resolved": 0.00032562683165092806
+        },
+        "2026": {
+          "n": 109,
+          "share_of_resolved": 0.035493324649951155
+        }
+      },
+      "funding_chain_pooled": {
+        "1": {
+          "n": 2409,
+          "share_of_resolved": 0.7844350374470856
+        },
+        "100": {
+          "n": 400,
+          "share_of_resolved": 0.1302507326603712
+        },
+        "42161": {
+          "n": 262,
+          "share_of_resolved": 0.08531422989254314
+        }
+      },
+      "n_searched_per_chain": {
+        "1": 4197,
+        "100": 1200,
+        "42161": 1241
+      },
+      "n_searched_no_chain": 0,
+      "searched_all_chains": {
+        "chains": [
+          1,
+          100,
+          42161
+        ],
+        "n_addresses": 1200,
+        "n_resolved": 1178,
+        "coverage": 0.9816666666666667,
+        "funding_chain": {
+          "1": {
+            "n": 525,
+            "share_of_resolved": 0.4456706281833616
+          },
+          "100": {
+            "n": 400,
+            "share_of_resolved": 0.3395585738539898
+          },
+          "42161": {
+            "n": 253,
+            "share_of_resolved": 0.21477079796264856
+          }
+        }
+      },
+      "n_with_activity_row": 4197,
+      "n_no_recorded_transactions": 1549,
+      "n_at_record_cap": 38
+    }
+  }
 }

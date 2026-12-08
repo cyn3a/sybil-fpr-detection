@@ -1,2 +1,3 @@
 filter,addresses_before,addresses_after,removed,note
-all registry agent instances,1862,1862,0,no rows dropped
+not the zero address or a precompile,1862,1861,1,"listed as a service instance in the registry, but not an agent"
+all registry agent instances,1861,1861,0,no rows dropped

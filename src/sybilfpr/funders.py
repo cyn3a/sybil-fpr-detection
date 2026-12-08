@@ -217,6 +217,11 @@ class FleetVerdict:
 
 ACTIVITY_COLS = ("n_tx", "n_counterparties", "lifespan_days")
 
+# Collection keeps the earliest RECORD_CAP records per explorer endpoint
+# (explorer.activity_summary's ``max_tx``); an address at the cap on either
+# endpoint has a truncated history.
+RECORD_CAP = 1000
+
 
 def verify_large_fleet(
     merged: pd.DataFrame,
@@ -292,6 +297,22 @@ def verify_large_fleet(
     else:
         verdict = "ambiguous"
 
+    # The same comparison against *every* remaining control address, resolved
+    # or not. The resolved-only group above cannot contain a dormant address (a
+    # resolved funder implies a transaction), so its zero-activity share is 0 by
+    # construction; this group can.
+    everyone_else = set(merged.address) - in_fleet
+    all_other_act = act[act.index.isin(everyone_else)]
+    comparison_all = pd.DataFrame(
+        {"big_fleet": fleet_act[cols].median(), "rest": all_other_act[cols].median()}
+    )
+
+    def at_cap(table: pd.DataFrame) -> float:
+        parts = [c for c in ("n_tx_external", "n_tx_internal") if c in table.columns]
+        if not len(table) or not parts:
+            return float("nan")
+        return float((table[parts] >= RECORD_CAP).any(axis=1).mean())
+
     return FleetVerdict(
         funder=funder,
         n_addresses=len(in_fleet),
@@ -300,6 +321,18 @@ def verify_large_fleet(
         zero_activity_in_fleet=zero_fleet,
         zero_activity_elsewhere=zero_other,
         detail={
+            "comparison_all_remaining": comparison_all.to_dict(),
+            "zero_activity_all_remaining": (
+                float((all_other_act.n_tx == 0).mean()) if len(all_other_act) else float("nan")
+            ),
+            "n_all_remaining": int(len(all_other_act)),
+            "n_all_remaining_without_activity_row": int(
+                len(everyone_else) - len(all_other_act)
+            ),
+            "record_cap": RECORD_CAP,
+            "share_at_record_cap_fleet": at_cap(fleet_act),
+            "share_at_record_cap_resolved_remaining": at_cap(other_act),
+            "share_at_record_cap_all_remaining": at_cap(all_other_act),
             "n_sampled_fleet": int(len(fleet_act)),
             "n_sampled_other": int(len(other_act)),
             "median_ratios": ratios,
@@ -325,3 +358,88 @@ def activity_sample(
     picked = rng.choice(np.array(addresses, dtype=object), size=take, replace=False)
     iterator = progress(picked) if progress else picked
     return pd.DataFrame([fetch(a) for a in iterator])
+
+
+# ------------------------------------------------- descriptive provenance
+
+
+def representative_fleet_operator(
+    merged: pd.DataFrame, min_nodes: int = 5, max_nodes: int = 40
+) -> str:
+    """The operator drawn in Figure 1.
+
+    The operator with the most resolved instances among those with between
+    ``min_nodes`` and ``max_nodes`` of them: big enough to be striking, small
+    enough to read. Falls back to the largest operator outright.
+    """
+    funded = merged.dropna(subset=["first_funder", "operator"])
+    if not len(funded):
+        raise ValueError("no funded addresses with an operator")
+    sizes = funded.groupby("operator").size()
+    candidates = sizes[(sizes >= min_nodes) & (sizes <= max_nodes)]
+    return candidates.idxmax() if len(candidates) else sizes.idxmax()
+
+
+def funding_profile(
+    first_funders: pd.DataFrame, activity: pd.DataFrame | None = None
+) -> dict[str, Any]:
+    """Where and when a population was first funded, and how far we looked.
+
+    Chain shares are given twice when the table records which chains were
+    searched per address: pooled over every resolved address, and within the
+    subset searched on *every* chain that appears in the data. The pooled
+    shares are biased towards the chains searched for everyone; the subset
+    shares are not.
+    """
+    n = int(len(first_funders))
+    out: dict[str, Any] = {"n_addresses": n}
+    if not n or "first_funder" not in first_funders.columns:
+        return out
+    resolved = first_funders[first_funders.first_funder.notna()]
+    out["n_resolved"] = int(len(resolved))
+    out["coverage"] = len(resolved) / n
+
+    if "first_funded_ts" in resolved.columns and len(resolved):
+        years = pd.to_datetime(resolved.first_funded_ts, unit="s", utc=True).dt.year
+        counts = years.value_counts().sort_index()
+        out["first_funded_year"] = {
+            str(int(year)): {"n": int(c), "share_of_resolved": float(c / len(resolved))}
+            for year, c in counts.items()
+        }
+
+    def chain_counts(table: pd.DataFrame) -> dict[str, Any]:
+        funded = table[table.first_funder.notna() & table.funding_chain.notna()]
+        counts = funded.funding_chain.astype(int).value_counts().sort_index()
+        return {
+            str(chain): {"n": int(c), "share_of_resolved": float(c / len(funded))}
+            for chain, c in counts.items()
+        }
+
+    if "funding_chain" in first_funders.columns:
+        out["funding_chain_pooled"] = chain_counts(first_funders)
+    if "chains_searched" in first_funders.columns:
+        searched = first_funders.chains_searched.fillna("").astype(str).map(
+            lambda v: frozenset(int(c) for c in v.split(",") if c)
+        )
+        every = sorted(set().union(*searched)) if n else []
+        out["n_searched_per_chain"] = {
+            str(chain): int(searched.map(lambda s: chain in s).sum()) for chain in every
+        }
+        out["n_searched_no_chain"] = int((searched.map(len) == 0).sum())
+        full = first_funders[(searched == frozenset(every)).values] if every else first_funders.iloc[0:0]
+        out["searched_all_chains"] = {
+            "chains": every,
+            "n_addresses": int(len(full)),
+            "n_resolved": int(full.first_funder.notna().sum()),
+            "coverage": float(full.first_funder.notna().mean()) if len(full) else float("nan"),
+            "funding_chain": chain_counts(full) if "funding_chain" in full.columns else {},
+        }
+    if activity is not None and len(activity) and "n_tx" in activity.columns:
+        act = activity.drop_duplicates("address")
+        act = act[act.address.isin(set(first_funders.address))]
+        out["n_with_activity_row"] = int(len(act))
+        out["n_no_recorded_transactions"] = int((act.n_tx.fillna(0) == 0).sum())
+        parts = [c for c in ("n_tx_external", "n_tx_internal") if c in act.columns]
+        if parts:
+            out["n_at_record_cap"] = int((act[parts] >= RECORD_CAP).any(axis=1).sum())
+    return out

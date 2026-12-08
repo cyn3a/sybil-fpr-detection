@@ -2,4 +2,4 @@ kind,funders,addresses,max_cluster,median_op_ratio
 fleet,56,505,293,0.3333333333333333
 infrastructure,19,257,50,1.0
 mixed,47,131,7,1.0
-singleton,810,810,1,1.0
+singleton,809,809,1,1.0

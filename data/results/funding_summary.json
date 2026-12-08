@@ -1,11 +1,11 @@
 {
-  "n_addresses": 1862,
-  "n_with_funder": 1703,
-  "coverage": 0.9146079484425349,
-  "n_funded_addresses": 1703,
-  "share_services_single_funder": 0.9994065281899109,
+  "n_addresses": 1861,
+  "n_with_funder": 1702,
+  "coverage": 0.9145620634067706,
+  "n_funded_addresses": 1702,
+  "share_services_single_funder": 0.9994061757719715,
   "share_multiagent_services_single_funder": 0.8333333333333334,
-  "share_operators_single_funder": 0.990204081632653,
+  "share_operators_single_funder": 0.9901960784313726,
   "share_multiagent_operators_single_funder": 0.8125,
   "n_multiagent_operators": 64,
   "explorer_stats": {
@@ -13,5 +13,6 @@
     "throttles": 579,
     "errors": 1,
     "empty": 1940
-  }
+  },
+  "restated_offline": "counts recomputed for the current set without collection; explorer_stats and chains_configured_this_run describe the last collection run"
 }

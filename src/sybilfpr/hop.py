@@ -23,12 +23,17 @@ from __future__ import annotations
 
 import re
 import time
-from typing import Any, Callable, Iterable
+from typing import Any, Callable, Iterable, Mapping
 
 import pandas as pd
 import requests
 
-ADDR_RE = re.compile(r"0x[a-fA-F0-9]{40}")
+from .addresses import RESERVED_ADDRESSES, ZERO_ADDRESS, is_reserved  # noqa: F401
+
+# Exactly 40 hex digits, with no hex digit on either side. Without the
+# boundaries the pattern also matches the first 40 digits of every 64-digit
+# transaction hash quoted in a report, and those fragments are not addresses.
+ADDR_RE = re.compile(r"(?<![0-9a-fA-F])0x[a-fA-F0-9]{40}(?![0-9a-fA-F])")
 DEFAULT_REPO = "hop-protocol/hop-airdrop"
 DEFAULT_LABEL = "Valid Report"
 ELIGIBLE_URLS = (
@@ -38,8 +43,25 @@ ELIGIBLE_URLS = (
     "src/data/eligibleAddresses.txt",
 )
 
-# Addresses that appear in reports but are never the subject of one.
-ZERO_ADDRESS = "0x" + "0" * 40
+# The zero address and the precompiles appear in reports but are never the
+# subject of one; see :mod:`sybilfpr.addresses`. ``ZERO_ADDRESS`` is re-exported
+# above for callers that imported it from here.
+
+
+def extract_addresses(text: str) -> list[str]:
+    """Distinct addresses mentioned in ``text``, lower-cased, in order of first
+    appearance.
+
+    Lower-casing happens **before** de-duplication, so a checksummed and a
+    lower-case spelling of one address give one result, not two. Reserved
+    addresses (zero, precompiles) are dropped.
+    """
+    seen: dict[str, None] = {}
+    for match in ADDR_RE.findall(text or ""):
+        address = match.lower()
+        if address not in RESERVED_ADDRESSES:
+            seen.setdefault(address)
+    return list(seen)
 
 
 class GitHubClient:
@@ -107,42 +129,111 @@ def fetch_validated_reports(
     return [i for i in issues if "pull_request" not in i]
 
 
-def extract_reported_addresses(
+def fetch_issue_comments(
     client: GitHubClient,
     issues: list[dict],
     repo: str = DEFAULT_REPO,
     progress: Callable[[Iterable], Iterable] | None = None,
+) -> tuple[dict[str, list[dict]], dict[str, str]]:
+    """Comment threads of every report that has one.
+
+    Returns ``(comments, failures)``. ``comments`` maps the issue number (as a
+    string, so the mapping survives a JSON round trip) to the list of comment
+    objects; ``failures`` maps an issue number to the error that stopped its
+    thread from being fetched. A failed thread is **recorded, never silently
+    skipped**: addresses that only appear in a comment cannot be extracted
+    without it, and the caller has to be able to say so.
+    """
+    comments: dict[str, list[dict]] = {}
+    failures: dict[str, str] = {}
+    iterator = progress(issues) if progress else issues
+    for issue in iterator:
+        number = issue["number"]
+        if not issue.get("comments", 0):
+            continue
+        try:
+            comments[str(number)] = client.paginate(
+                f"/repos/{repo}/issues/{number}/comments"
+            )
+        except Exception as exc:  # noqa: BLE001 - recorded for the caller
+            failures[str(number)] = str(exc)
+        time.sleep(client.pause)
+    return comments, failures
+
+
+def slim_comments(comments: Mapping[Any, list[dict]]) -> dict[str, list[dict]]:
+    """Keep the fields of each comment that extraction and provenance need.
+
+    The saved file sits next to ``hop_issues.json`` so the extraction can be
+    re-run offline; the commenters' profile metadata is not needed for that.
+    """
+    keep = ("id", "html_url", "created_at", "updated_at", "body")
+    return {
+        str(number): [{k: c.get(k) for k in keep} for c in thread]
+        for number, thread in comments.items()
+    }
+
+
+def _comment_threads(comments: Mapping[Any, list[dict]] | None, number: Any) -> list[dict]:
+    if not comments:
+        return []
+    return comments.get(str(number)) or comments.get(number) or []
+
+
+def extract_reported_addresses(
+    client: GitHubClient | None,
+    issues: list[dict],
+    repo: str = DEFAULT_REPO,
+    progress: Callable[[Iterable], Iterable] | None = None,
+    comments: Mapping[Any, list[dict]] | None = None,
 ) -> pd.DataFrame:
     """Addresses mentioned in each report, keeping provenance.
 
     Provenance matters: it lets a reader trace any labelled address back to the
-    issue a human adjudicated.
+    issue a human adjudicated. ``in_body`` and ``in_comments`` say where in the
+    issue the address was found.
+
+    With ``comments`` supplied (the mapping :func:`fetch_issue_comments`
+    returns, or the saved ``hop_issue_comments.json``), nothing is fetched and
+    ``client`` may be ``None`` - this is the offline, reproducible path. Without
+    it the comment threads are fetched here; a thread that cannot be fetched
+    raises rather than being skipped.
     """
+    if comments is None:
+        if client is None:
+            raise ValueError("either a client or saved comments is required")
+        comments, failures = fetch_issue_comments(client, issues, repo=repo)
+        if failures:
+            raise RuntimeError(
+                f"could not fetch the comment thread of {len(failures)} report(s): "
+                f"{failures}"
+            )
+
     rows: list[dict] = []
     iterator = progress(issues) if progress else issues
     for issue in iterator:
         number = issue["number"]
-        text = issue.get("body") or ""
-        if issue.get("comments", 0):
-            try:
-                comments = client.paginate(f"/repos/{repo}/issues/{number}/comments")
-                text += "\n" + "\n".join((c.get("body") or "") for c in comments)
-            except Exception:  # noqa: BLE001 - a missing comment thread is not fatal
-                pass
-        for addr in set(ADDR_RE.findall(text)):
-            addr = addr.lower()
-            if addr == ZERO_ADDRESS:
-                continue
+        in_body = extract_addresses(issue.get("body") or "")
+        thread = _comment_threads(comments, number)
+        in_comments = extract_addresses(
+            "\n".join((c.get("body") or "") for c in thread)
+        )
+        body_set, comment_set = set(in_body), set(in_comments)
+        for addr in dict.fromkeys([*in_body, *in_comments]):
             rows.append(
                 {
                     "address": addr,
                     "issue": number,
                     "report_title": issue.get("title", ""),
                     "issue_state": issue.get("state", ""),
+                    "in_body": addr in body_set,
+                    "in_comments": addr in comment_set,
                 }
             )
-        time.sleep(client.pause)
-    return pd.DataFrame(rows)
+    return pd.DataFrame(
+        rows,
+        columns=["address", "issue", "report_title", "issue_state", "in_body", "in_comments"],
+    )
 
 
 def load_eligible_addresses(
@@ -182,6 +273,9 @@ def adjudicate(reported: pd.DataFrame, eligible: set[str]) -> pd.DataFrame:
 def build_malicious_set(adjudicated: pd.DataFrame) -> pd.DataFrame:
     """Final positive class: reported *and* removed."""
     removed = adjudicated[~adjudicated.still_eligible].drop_duplicates("address")
+    # Belt and braces: extraction already drops these, but the set may also be
+    # rebuilt from a table written before it did.
+    removed = removed[~removed.address.map(is_reserved)]
     cols = [c for c in ("address", "issue", "report_title") if c in removed.columns]
     return (
         removed[cols]

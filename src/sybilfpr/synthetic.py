@@ -52,7 +52,9 @@ class SyntheticSpec:
 
 class _AddressFactory:
     def __init__(self) -> None:
-        self._n = 0
+        # Start above the precompile range (0x01-0x0a): those addresses are
+        # removed from both sets as non-agents, real or synthetic.
+        self._n = 0x0A
 
     def next(self) -> str:
         self._n += 1

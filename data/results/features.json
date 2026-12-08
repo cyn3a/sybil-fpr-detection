@@ -1,30 +1,30 @@
 {
-  "n_rows": 6779,
-  "n_benign": 1862,
-  "n_malicious": 4917,
+  "n_rows": 6058,
+  "n_benign": 1861,
+  "n_malicious": 4197,
   "comparison": [
     {
       "feature_set": "structural only",
       "n_features": 6,
-      "FPR": 0.05316863587540279,
-      "TPR": 0.9965426072808623,
-      "AUC": 0.9885184830812322,
+      "FPR": 0.05373455131649651,
+      "TPR": 0.9966642840123898,
+      "AUC": 0.9923272386803756,
       "n_folds": 5,
       "circular_features": false
     },
     {
       "feature_set": "structural + legitimacy",
       "n_features": 10,
-      "FPR": 0.057465091299677765,
-      "TPR": 0.9975594874923734,
-      "AUC": 0.9887612345602961,
+      "FPR": 0.05588393336915637,
+      "TPR": 0.9980938765785085,
+      "AUC": 0.9927202934160002,
       "n_folds": 5,
       "circular_features": false
     },
     {
       "feature_set": "structural + legitimacy + registry (circular)",
       "n_features": 13,
-      "FPR": 0.0005370569280343716,
+      "FPR": 0.0,
       "TPR": 1.0,
       "AUC": 1.0,
       "n_folds": 5,
@@ -34,107 +34,107 @@
   "ablation": [
     {
       "removed": "(none)",
-      "FPR": 0.057465091299677765,
-      "TPR": 0.9975594874923734,
+      "FPR": 0.05588393336915637,
+      "TPR": 0.9980938765785085,
       "delta_FPR": 0.0
     },
     {
       "removed": "earns_revenue",
-      "FPR": 0.05692803437164339,
-      "TPR": 0.9977628635346756,
-      "delta_FPR": -0.0005370569280343726
+      "FPR": 0.05642127888232133,
+      "TPR": 0.9983321420061949,
+      "delta_FPR": 0.0005373455131649635
     },
     {
       "removed": "revenue_ratio",
-      "FPR": 0.05209452201933405,
-      "TPR": 0.9969493593654668,
-      "delta_FPR": -0.005370569280343712
+      "FPR": 0.052659860290166574,
+      "TPR": 0.9961877531570169,
+      "delta_FPR": -0.0032240730789897948
     },
     {
       "removed": "counterparty_growth",
-      "FPR": 0.05853920515574651,
-      "TPR": 0.9975594874923734,
-      "delta_FPR": 0.0010741138560687452
+      "FPR": 0.05588393336915637,
+      "TPR": 0.9980938765785085,
+      "delta_FPR": 0.0
     },
     {
       "removed": "n_inbound_value_tx",
-      "FPR": 0.05639097744360902,
-      "TPR": 0.9977628635346756,
-      "delta_FPR": -0.0010741138560687452
+      "FPR": 0.056958624395486296,
+      "TPR": 0.9976173457231355,
+      "delta_FPR": 0.001074691026329927
     }
   ],
   "domain_confound": {
     "per_feature_auc": [
+      {
+        "feature": "has_bond",
+        "auc": 1.0,
+        "family": "circular"
+      },
+      {
+        "feature": "bond_amount",
+        "auc": 1.0,
+        "family": "circular"
+      },
       {
         "feature": "is_registered",
         "auc": 1.0,
         "family": "circular"
       },
       {
-        "feature": "has_bond",
-        "auc": 0.9997314715359829,
-        "family": "circular"
-      },
-      {
-        "feature": "bond_amount",
-        "auc": 0.9997314715359829,
-        "family": "circular"
-      },
-      {
         "feature": "revenue_ratio",
-        "auc": 0.9152919669521578,
+        "auc": 0.9087207195026974,
         "family": "economic"
       },
       {
         "feature": "n_tx",
-        "auc": 0.8590067734489191,
+        "auc": 0.8388464701316171,
         "family": "domain-driven"
       },
       {
         "feature": "gap_cv",
-        "auc": 0.8212693767015814,
+        "auc": 0.8007940985968203,
         "family": "domain-driven"
       },
       {
         "feature": "earns_revenue",
-        "auc": 0.6879324061919814,
+        "auc": 0.6424132690157514,
         "family": "economic"
       },
       {
-        "feature": "n_inbound_value_tx",
-        "auc": 0.6179009801152406,
-        "family": "economic"
-      },
-      {
-        "feature": "counterparty_growth",
-        "auc": 0.5572198276568262,
-        "family": "economic"
-      },
-      {
-        "feature": "lifespan_days",
-        "auc": 0.5238248698535322,
+        "feature": "n_counterparties",
+        "auc": 0.6056504883032928,
         "family": "domain-driven"
       },
       {
         "feature": "gap_median",
-        "auc": 0.5226363979328605,
+        "auc": 0.5944849171326669,
         "family": "domain-driven"
       },
       {
-        "feature": "n_counterparties",
-        "auc": 0.520953193582754,
-        "family": "domain-driven"
+        "feature": "n_inbound_value_tx",
+        "auc": 0.560661468869873,
+        "family": "economic"
       },
       {
         "feature": "cluster_size",
-        "auc": 0.5169318200932471,
+        "auc": 0.5579426055585621,
         "family": "structure-of-interest"
+      },
+      {
+        "feature": "lifespan_days",
+        "auc": 0.5489893436075537,
+        "family": "domain-driven"
+      },
+      {
+        "feature": "counterparty_growth",
+        "auc": 0.5078324158001859,
+        "family": "economic"
       }
     ],
-    "best_domain_driven_auc": 0.8590067734489191,
-    "cluster_size_auc": 0.5169318200932471,
-    "confounded": true,
-    "verdict": "CONFOUNDED: calendar-and-chain features separate the classes on their own (best AUC 0.859), so the supervised comparison measures the domain gap, not legitimacy. Report the heuristic audit as the result and present the economic features as a proposal this data cannot validate."
+    "best_domain_driven_auc": 0.8388464701316171,
+    "cluster_size_auc": 0.5579426055585621,
+    "confounded": false,
+    "verdict": "No single domain-driven feature dominates; the supervised comparison may be interpretable, but state the domain gap anyway."
   },
   "note": "is_registered, has_bond and bond_amount are partly circular: the benign set is defined by registry membership and only registered services can bond, so they are excluded from the headline row.",
   "interpretation": "Class label and domain label are the same partition here - every benign address is an Olas agent on Gnosis in 2024-25, every malicious one a Hop farmer on Ethereum in 2021-22. A supervised score therefore cannot separate 'detects Sybils' from 'detects which chain and year this is', and no re-weighting inside this dataset repairs that. See domain_confound.per_feature_auc for which features carry the separation."

@@ -337,3 +337,30 @@ stage that has not run yet.
 3. Operator-level FPR — the number a excluded company experiences.
 4. The `fleet` vs `solo` contrast — what makes it causal rather than correlational.
 5. `fleet, excl. largest` — what makes it robust.
+
+---
+
+# Robustness tables written by `sybilfpr analyze`
+
+All use the same `--n-boot` as the main table and seed 42, the detectors fitted
+for the main table, and the operator-clustered bootstrap on the control side.
+
+| File | What it holds |
+|---|---|
+| `balanced_accuracy.csv` | **[PAPER]** Balanced accuracy and `FPR - TPR` per heuristic with 95% intervals. Operators and Hop reports are resampled independently. A heuristic is significantly below chance only if `ba_ci_hi < 0.5`. |
+| `per_heuristic_excl_largest.csv` | **[PAPER]** The per-heuristic table with the largest operator removed, same denominators, plus balanced accuracy. If a conclusion flips here it rests on one operator. |
+| `activity_conditional.csv` | **[PAPER]** H3 and H4 on addresses with at least one recorded transaction. `existing_flags` re-uses the main fit; `refit_active` re-fits on active addresses only. |
+| `cluster_size_auc.csv` | **[PAPER]** Cluster-size AUC for three population choices. `auc_raw` keeps the direction (below 0.5: control clusters are larger); `auc_folded` is the distance from chance. |
+| `solo_h1.csv` | **[PAPER]** The negative control's H1 rate over all single-agent addresses and over resolved ones, with intervals clustered by operator and by first funder. |
+| `h1_excl_largest_seeds.csv` | **[CHECK]** The excl.-largest H1 interval at seeds 0, 1, 2, 3, 42. A claim about where a bound falls should hold at every seed. |
+| `threshold_sweep_resolved.csv` | **[PAPER]** The H1 sweep on the resolved-funding basis, with and without the largest operator, next to the all-address sweep. |
+| `regime_by_population.csv` | **[DIAGNOSTIC]** H1 flags by funding regime, separately for fleet and single-agent addresses. |
+
+`analysis.json` also gains `largest_operator`, `activity_coverage`,
+`operator_level_h1`, `sweep_summary`, `fig1_operator`, `registry_facts`,
+`funding_profile` and `unresolved_addresses_in_funding_graph`.
+
+`sybilfpr hop --offline` re-extracts the malicious set from the saved
+`hop_issues.json` and `hop_issue_comments.json` without touching the network.
+It can only shrink the set: a candidate with no earlier eligibility verdict is
+counted in `hop_summary.json` (`n_unadjudicated_candidates_ignored`) and left out.

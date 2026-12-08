@@ -22,6 +22,8 @@ from typing import Any
 
 import pandas as pd
 
+from .addresses import is_reserved
+
 MIN_FLEET_SIZE = 2
 
 
@@ -55,12 +57,20 @@ class FilterLog:
         return self.to_frame().to_string(index=False)
 
 
-def flatten_services(services: pd.DataFrame) -> pd.DataFrame:
+def flatten_services(
+    services: pd.DataFrame, drop_reserved: bool = True
+) -> pd.DataFrame:
     """One row per agent address (guide 3.6).
 
     ``service_size`` is the number of instances in the registering service.
     ``fleet_size`` is deliberately *not* set here — it is an operator-level
     quantity assigned by :func:`define_fleets`.
+
+    The zero address and the precompiles are not agents, although the registry
+    lists the zero address as the "instance" of some services. They are
+    dropped here, where the set is built, and do not count towards
+    ``service_size``. ``drop_reserved=False`` keeps them, which exists only so
+    the filter log can count what was removed.
     """
     if "instances" not in services.columns:
         raise ValueError("services frame has no 'instances' column")
@@ -68,6 +78,8 @@ def flatten_services(services: pd.DataFrame) -> pd.DataFrame:
     rows = []
     for r in services.dropna(subset=["instances"]).itertuples():
         instances = list(r.instances) if r.instances is not None else []
+        if drop_reserved:
+            instances = [a for a in instances if not is_reserved(a)]
         for addr in instances:
             rows.append(
                 {
@@ -204,3 +216,58 @@ def fleet_summary(benign: pd.DataFrame) -> dict[str, Any]:
 def check_overlap(benign: pd.DataFrame, malicious: pd.DataFrame) -> set[str]:
     """Benign and malicious sets must be disjoint (guide 5.4)."""
     return set(benign.address) & set(malicious.address)
+
+
+def registry_facts(
+    services: pd.DataFrame,
+    bonds: pd.DataFrame,
+    benign: pd.DataFrame,
+    operators_of_interest: dict[str, str] | None = None,
+) -> dict[str, Any]:
+    """Plain counts about the registry inputs, for the paper's data section.
+
+    Bonds are counted for the (operator, service) pairs of the cleaned control
+    set only. ``operators_of_interest`` maps a label to an operator address
+    and adds the same bond counts for that operator alone.
+    """
+    out: dict[str, Any] = {"n_service_ids_queried": int(len(services))}
+    if "instances" in services.columns:
+        sizes = services.instances.map(lambda x: len(x) if x is not None else 0)
+        agents = services.instances.map(
+            lambda x: sum(1 for a in x if not is_reserved(a)) if x is not None else 0
+        )
+        out["n_services_zero_instances"] = int((sizes == 0).sum())
+        out["n_services_only_reserved_instances"] = int(((sizes > 0) & (agents == 0)).sum())
+        out["n_services_with_agent_instance"] = int((agents > 0).sum())
+        out["n_services_two_or_more_instances"] = int((agents >= 2).sum())
+    out["n_services_state_name_populated"] = (
+        int(services.state_name.notna().sum()) if "state_name" in services.columns else 0
+    )
+    if len(benign) and "service_size" in benign.columns:
+        out["n_addresses_in_multi_instance_services"] = int((benign.service_size >= 2).sum())
+
+    def bond_counts(table: pd.DataFrame) -> dict[str, Any]:
+        n = int(len(table))
+        ok = table[table.bond.notna()] if n else table
+        one = int((ok.bond.astype("float64") == 1).sum()) if n else 0
+        return {
+            "n_bonds": n,
+            "n_bond_errors_or_missing": int(n - len(ok)),
+            "n_bond_zero": int((ok.bond.astype("float64") == 0).sum()) if n else 0,
+            "n_bond_exactly_one_base_unit": one,
+            "share_exactly_one_base_unit": one / n if n else float("nan"),
+        }
+
+    if len(bonds) and {"operator", "service_id", "bond"} <= set(bonds.columns):
+        table = bonds.copy()
+        table["operator"] = table.operator.astype(str).str.lower()
+        pairs = set(zip(benign.operator.astype(str).str.lower(), benign.service_id))
+        table = table[[pair in pairs for pair in zip(table.operator, table.service_id)]]
+        table = table.drop_duplicates(["operator", "service_id"])
+        out["bonds"] = {"n_bond_rows_collected": int(len(bonds)), **bond_counts(table)}
+        for label, operator in (operators_of_interest or {}).items():
+            out["bonds"][label] = {
+                "operator": operator,
+                **bond_counts(table[table.operator == str(operator).lower()]),
+            }
+    return out
