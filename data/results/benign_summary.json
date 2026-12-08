@@ -1,0 +1,11 @@
+{
+  "n_addresses": 1862,
+  "n_services": 1838,
+  "n_operators": 1284,
+  "n_fleet_addresses": 648,
+  "n_fleet_operators": 70,
+  "n_solo_addresses": 1214,
+  "fleet_size_mean": 9.257142857142858,
+  "fleet_size_median": 3.0,
+  "fleet_size_max": 293
+}

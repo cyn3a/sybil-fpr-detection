@@ -1,0 +1,4 @@
+feature_set,n_features,FPR,TPR,AUC,n_folds,circular_features
+structural only,6,0.05316863587540279,0.9965426072808623,0.9885184830812322,5,False
+structural + legitimacy,10,0.057465091299677765,0.9975594874923734,0.9887612345602961,5,False
+structural + legitimacy + registry (circular),13,0.0005370569280343716,1.0,1.0,5,True

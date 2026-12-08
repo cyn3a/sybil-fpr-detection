@@ -1,0 +1,17 @@
+{
+  "n_addresses": 1862,
+  "n_with_funder": 1703,
+  "coverage": 0.9146079484425349,
+  "n_funded_addresses": 1703,
+  "share_services_single_funder": 0.9994065281899109,
+  "share_multiagent_services_single_funder": 0.8333333333333334,
+  "share_operators_single_funder": 0.990204081632653,
+  "share_multiagent_operators_single_funder": 0.8125,
+  "n_multiagent_operators": 64,
+  "explorer_stats": {
+    "calls": 8028,
+    "throttles": 579,
+    "errors": 1,
+    "empty": 1940
+  }
+}

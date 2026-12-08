@@ -1,0 +1,312 @@
+{
+  "config": {
+    "base": "data",
+    "chain_id": 100,
+    "rpc_url": "https://rpc.gnosischain.com",
+    "etherscan_key": "<set:34 chars>",
+    "github_token": "<set:93 chars>",
+    "registry_address": "0x9338b5153ae39bb89f50468e608ed9d764b755fd",
+    "v2_api": "https://api.etherscan.io/v2/api",
+    "calls_per_sec": 2.0,
+    "request_timeout": 30,
+    "hop_chains": [
+      1,
+      42161
+    ],
+    "extra": {}
+  },
+  "k": 5,
+  "taxonomy": [
+    {
+      "kind": "fleet",
+      "funders": 56,
+      "addresses": 505,
+      "max_cluster": 293,
+      "median_op_ratio": 0.3333333333333333
+    },
+    {
+      "kind": "infrastructure",
+      "funders": 19,
+      "addresses": 257,
+      "max_cluster": 50,
+      "median_op_ratio": 1.0
+    },
+    {
+      "kind": "mixed",
+      "funders": 47,
+      "addresses": 131,
+      "max_cluster": 7,
+      "median_op_ratio": 1.0
+    },
+    {
+      "kind": "singleton",
+      "funders": 810,
+      "addresses": 810,
+      "max_cluster": 1,
+      "median_op_ratio": 1.0
+    }
+  ],
+  "taxonomy_thresholds": {
+    "op_ratio_infra": 0.8,
+    "min_operators_infra": 5
+  },
+  "shared_funder_checks": {
+    "n_funded_addresses": 1703,
+    "share_services_single_funder": 0.9994065281899109,
+    "share_multiagent_services_single_funder": 0.8333333333333334,
+    "share_operators_single_funder": 0.990204081632653,
+    "share_multiagent_operators_single_funder": 0.8125,
+    "n_multiagent_operators": 64
+  },
+  "large_fleet_audit": {
+    "funder": "0x860ffb692ce3b4f2fd24aee9bcc82357f863f88e",
+    "n_addresses": 293,
+    "verdict": "legitimate",
+    "zero_activity_in_fleet": 0.0,
+    "zero_activity_elsewhere": 0.0,
+    "comparison": {
+      "big_fleet": {
+        "n_tx": 1000.0,
+        "n_counterparties": 2.0,
+        "lifespan_days": 21.32008101851852
+      },
+      "rest": {
+        "n_tx": 465.0,
+        "n_counterparties": 2.0,
+        "lifespan_days": 26.707725694444445
+      }
+    },
+    "n_sampled_fleet": 293,
+    "n_sampled_other": 1410,
+    "median_ratios": {
+      "n_tx": 2.150537634408602,
+      "n_counterparties": 1.0,
+      "lifespan_days": 0.7982739250221285
+    },
+    "dormant_threshold": 0.5,
+    "ratio_threshold": 0.25
+  },
+  "matched_sample_n": 648,
+  "fleet_summary": {
+    "n_addresses": 1862,
+    "n_services": 1838,
+    "n_operators": 1284,
+    "n_fleet_addresses": 648,
+    "n_fleet_operators": 70,
+    "n_solo_addresses": 1214,
+    "fleet_size_mean": 9.257142857142858,
+    "fleet_size_median": 3.0,
+    "fleet_size_max": 293
+  },
+  "per_heuristic": [
+    {
+      "heuristic": "shared_funder",
+      "params": "shared_funder(k=5, size_basis=component)",
+      "coverage_conditional": true,
+      "n_benign_excluded": 102,
+      "n_malicious_excluded": 1840,
+      "n_benign": 546,
+      "n_benign_flagged": 442,
+      "FPR": 0.8095238095238095,
+      "n_malicious": 3077,
+      "n_malicious_flagged": 2468,
+      "TPR": 0.8020799480013,
+      "precision_sampled": 0.8481099656357388,
+      "ci_lo": 0.48759542653032634,
+      "ci_hi": 0.9197621123263062,
+      "n_clusters": 68,
+      "operator_fpr": 0.39705882352941174,
+      "n_operators_flagged": 27,
+      "n_operators": 68
+    },
+    {
+      "heuristic": "cofunding_window",
+      "params": "cofunding_window(window_hours=24, min_group=5)",
+      "coverage_conditional": true,
+      "n_benign_excluded": 102,
+      "n_malicious_excluded": 1840,
+      "n_benign": 546,
+      "n_benign_flagged": 315,
+      "FPR": 0.5769230769230769,
+      "n_malicious": 3077,
+      "n_malicious_flagged": 1028,
+      "TPR": 0.3340916477088073,
+      "precision_sampled": 0.7654504839910647,
+      "ci_lo": 0.020829028925619834,
+      "ci_hi": 0.8112010065674954,
+      "n_clusters": 68,
+      "operator_fpr": 0.058823529411764705,
+      "n_operators_flagged": 4,
+      "n_operators": 68
+    },
+    {
+      "heuristic": "behavioural",
+      "params": "behavioural(eps=0.5, min_samples=5)",
+      "coverage_conditional": false,
+      "n_benign_excluded": 0,
+      "n_malicious_excluded": 0,
+      "n_benign": 648,
+      "n_benign_flagged": 620,
+      "FPR": 0.9567901234567902,
+      "n_malicious": 4917,
+      "n_malicious_flagged": 4719,
+      "TPR": 0.959731543624161,
+      "precision_sampled": 0.883873384528938,
+      "ci_lo": 0.8659242060236728,
+      "ci_hi": 0.9849548611111111,
+      "n_clusters": 70,
+      "operator_fpr": 0.9857142857142858,
+      "n_operators_flagged": 69,
+      "n_operators": 70
+    },
+    {
+      "heuristic": "classic_rules",
+      "params": "classic_rules(max_age_days=90, max_counterparties=5, max_gap_cv=0.5)",
+      "coverage_conditional": false,
+      "n_benign_excluded": 0,
+      "n_malicious_excluded": 0,
+      "n_benign": 648,
+      "n_benign_flagged": 88,
+      "FPR": 0.13580246913580246,
+      "n_malicious": 4917,
+      "n_malicious_flagged": 148,
+      "TPR": 0.030099654260728085,
+      "precision_sampled": 0.6271186440677966,
+      "ci_lo": 0.005442458516982111,
+      "ci_hi": 0.4655638928828173,
+      "n_clusters": 70,
+      "operator_fpr": 0.11428571428571428,
+      "n_operators_flagged": 8,
+      "n_operators": 70
+    },
+    {
+      "heuristic": "tracerank",
+      "params": "tracerank(percentile=50.0, alpha=0.85)",
+      "coverage_conditional": true,
+      "n_benign_excluded": 102,
+      "n_malicious_excluded": 1840,
+      "n_benign": 546,
+      "n_benign_flagged": 533,
+      "FPR": 0.9761904761904762,
+      "n_malicious": 3077,
+      "n_malicious_flagged": 1549,
+      "TPR": 0.5034124146896327,
+      "precision_sampled": 0.7439961575408262,
+      "ci_lo": 0.9199961832061069,
+      "ci_hi": 0.9927361873415275,
+      "n_clusters": 68,
+      "operator_fpr": 0.9117647058823529,
+      "n_operators_flagged": 62,
+      "n_operators": 68
+    }
+  ],
+  "fpr_by_regime": [
+    {
+      "regime": "fleet",
+      "n": 505,
+      "flagged": 418,
+      "fpr": 0.8277227722772277
+    },
+    {
+      "regime": "infrastructure",
+      "n": 257,
+      "flagged": 257,
+      "fpr": 1.0
+    },
+    {
+      "regime": "mixed",
+      "n": 131,
+      "flagged": 47,
+      "fpr": 0.35877862595419846
+    },
+    {
+      "regime": "singleton",
+      "n": 810,
+      "flagged": 5,
+      "fpr": 0.006172839506172839
+    },
+    {
+      "regime": "unfunded",
+      "n": 159,
+      "flagged": 0,
+      "fpr": 0.0
+    }
+  ],
+  "clustered_bootstrap": {
+    "point": 0.6820987654320988,
+    "lo": 0.2742461430575035,
+    "hi": 0.8857407727965542,
+    "n_addresses": 648,
+    "n_clusters": 70,
+    "n_boot": 10000
+  },
+  "clustered_bootstrap_evaluable": {
+    "point": 0.8095238095238095,
+    "lo": 0.4816471287801563,
+    "hi": 0.9191510620582138,
+    "n_addresses": 546,
+    "n_clusters": 68,
+    "n_boot": 10000
+  },
+  "fpr_denominators": {
+    "all_fleet_addresses": 648,
+    "evaluable_addresses": 546,
+    "unevaluable_excluded": 102,
+    "note": "The all-addresses figure counts agents with no resolved funder as un-accused, so it is a lower bound. The evaluable figure is the rate among agents the detector could actually judge."
+  },
+  "operator_fpr": {
+    "operator_fpr": 0.38571428571428573,
+    "n_operators_flagged": 27,
+    "n_operators": 70
+  },
+  "controls": [
+    {
+      "analysis": "fleet (primary)",
+      "n": 648,
+      "flagged": 442,
+      "fpr": 0.6820987654320988,
+      "ci_lo": 0.27198532645635926,
+      "ci_hi": 0.8817101362658378,
+      "n_clusters": 70
+    },
+    {
+      "analysis": "solo (negative control)",
+      "n": 1214,
+      "flagged": 285,
+      "fpr": 0.23476112026359144,
+      "ci_lo": 0.21087314662273476,
+      "ci_hi": 0.25947281713344317,
+      "n_clusters": 1214
+    },
+    {
+      "analysis": "fleet, excl. largest",
+      "n": 355,
+      "flagged": 149,
+      "fpr": 0.4197183098591549,
+      "ci_lo": 0.23697916666666666,
+      "ci_hi": 0.6408495846876129,
+      "n_clusters": 69
+    },
+    {
+      "analysis": "fleet, excl. infra",
+      "n": 633,
+      "flagged": 427,
+      "fpr": 0.674565560821485,
+      "ci_lo": 0.2465203622278057,
+      "ci_hi": 0.8867490757764855,
+      "n_clusters": 70
+    },
+    {
+      "analysis": "fleet, fleet-funded only",
+      "n": 505,
+      "flagged": 418,
+      "fpr": 0.8277227722772277,
+      "ci_lo": 0.4550561797752809,
+      "ci_hi": 0.9343348445942331,
+      "n_clusters": 56
+    }
+  ],
+  "control_reading": "fleets flagged at 68.2% vs solo at 23.5% \u2014 fleet structure specifically is the cause. Lead with fleet collapse.",
+  "sweep_rows": 49,
+  "no_safe_threshold": true
+}

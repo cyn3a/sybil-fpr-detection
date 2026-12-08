@@ -1,0 +1,15 @@
+{
+  "chain": "gnosis",
+  "registry": "0x9338b5153ae39bb89f50468e608ed9d764b755fd",
+  "total_services": 3783,
+  "services_collected": 3783,
+  "service_errors": 0,
+  "agent_addresses": 1862,
+  "operators_resolved": 1861,
+  "explorer_stats": {
+    "calls": 1,
+    "throttles": 0,
+    "errors": 0,
+    "empty": 0
+  }
+}

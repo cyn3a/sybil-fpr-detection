@@ -1,0 +1,141 @@
+{
+  "n_rows": 6779,
+  "n_benign": 1862,
+  "n_malicious": 4917,
+  "comparison": [
+    {
+      "feature_set": "structural only",
+      "n_features": 6,
+      "FPR": 0.05316863587540279,
+      "TPR": 0.9965426072808623,
+      "AUC": 0.9885184830812322,
+      "n_folds": 5,
+      "circular_features": false
+    },
+    {
+      "feature_set": "structural + legitimacy",
+      "n_features": 10,
+      "FPR": 0.057465091299677765,
+      "TPR": 0.9975594874923734,
+      "AUC": 0.9887612345602961,
+      "n_folds": 5,
+      "circular_features": false
+    },
+    {
+      "feature_set": "structural + legitimacy + registry (circular)",
+      "n_features": 13,
+      "FPR": 0.0005370569280343716,
+      "TPR": 1.0,
+      "AUC": 1.0,
+      "n_folds": 5,
+      "circular_features": true
+    }
+  ],
+  "ablation": [
+    {
+      "removed": "(none)",
+      "FPR": 0.057465091299677765,
+      "TPR": 0.9975594874923734,
+      "delta_FPR": 0.0
+    },
+    {
+      "removed": "earns_revenue",
+      "FPR": 0.05692803437164339,
+      "TPR": 0.9977628635346756,
+      "delta_FPR": -0.0005370569280343726
+    },
+    {
+      "removed": "revenue_ratio",
+      "FPR": 0.05209452201933405,
+      "TPR": 0.9969493593654668,
+      "delta_FPR": -0.005370569280343712
+    },
+    {
+      "removed": "counterparty_growth",
+      "FPR": 0.05853920515574651,
+      "TPR": 0.9975594874923734,
+      "delta_FPR": 0.0010741138560687452
+    },
+    {
+      "removed": "n_inbound_value_tx",
+      "FPR": 0.05639097744360902,
+      "TPR": 0.9977628635346756,
+      "delta_FPR": -0.0010741138560687452
+    }
+  ],
+  "domain_confound": {
+    "per_feature_auc": [
+      {
+        "feature": "is_registered",
+        "auc": 1.0,
+        "family": "circular"
+      },
+      {
+        "feature": "has_bond",
+        "auc": 0.9997314715359829,
+        "family": "circular"
+      },
+      {
+        "feature": "bond_amount",
+        "auc": 0.9997314715359829,
+        "family": "circular"
+      },
+      {
+        "feature": "revenue_ratio",
+        "auc": 0.9152919669521578,
+        "family": "economic"
+      },
+      {
+        "feature": "n_tx",
+        "auc": 0.8590067734489191,
+        "family": "domain-driven"
+      },
+      {
+        "feature": "gap_cv",
+        "auc": 0.8212693767015814,
+        "family": "domain-driven"
+      },
+      {
+        "feature": "earns_revenue",
+        "auc": 0.6879324061919814,
+        "family": "economic"
+      },
+      {
+        "feature": "n_inbound_value_tx",
+        "auc": 0.6179009801152406,
+        "family": "economic"
+      },
+      {
+        "feature": "counterparty_growth",
+        "auc": 0.5572198276568262,
+        "family": "economic"
+      },
+      {
+        "feature": "lifespan_days",
+        "auc": 0.5238248698535322,
+        "family": "domain-driven"
+      },
+      {
+        "feature": "gap_median",
+        "auc": 0.5226363979328605,
+        "family": "domain-driven"
+      },
+      {
+        "feature": "n_counterparties",
+        "auc": 0.520953193582754,
+        "family": "domain-driven"
+      },
+      {
+        "feature": "cluster_size",
+        "auc": 0.5169318200932471,
+        "family": "structure-of-interest"
+      }
+    ],
+    "best_domain_driven_auc": 0.8590067734489191,
+    "cluster_size_auc": 0.5169318200932471,
+    "confounded": true,
+    "verdict": "CONFOUNDED: calendar-and-chain features separate the classes on their own (best AUC 0.859), so the supervised comparison measures the domain gap, not legitimacy. Report the heuristic audit as the result and present the economic features as a proposal this data cannot validate."
+  },
+  "note": "is_registered, has_bond and bond_amount are partly circular: the benign set is defined by registry membership and only registered services can bond, so they are excluded from the headline row.",
+  "interpretation": "Class label and domain label are the same partition here - every benign address is an Olas agent on Gnosis in 2024-25, every malicious one a Hop farmer on Ethereum in 2021-22. A supervised score therefore cannot separate 'detects Sybils' from 'detects which chain and year this is', and no re-weighting inside this dataset repairs that. See domain_confound.per_feature_auc for which features carry the separation."
+}

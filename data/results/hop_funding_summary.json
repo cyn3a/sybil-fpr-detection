@@ -1,0 +1,26 @@
+{
+  "n_addresses": 4917,
+  "n_with_funder": 3077,
+  "coverage": 0.6257880821639211,
+  "per_chain": {
+    "1": 2414,
+    "100": 401,
+    "42161": 262
+  },
+  "chains_configured_this_run": [
+    1,
+    42161
+  ],
+  "chains_searched_in_data": [
+    1,
+    100,
+    42161
+  ],
+  "explorer_stats": {
+    "calls": 201,
+    "throttles": 9,
+    "errors": 0,
+    "empty": 92,
+    "permanent": 0
+  }
+}

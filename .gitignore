@@ -2,9 +2,10 @@
 config.yaml
 .env
 
-# Collected data and outputs - reproduced by the pipeline, not committed
-data/
-*.parquet
+# Collected data: the sets and result tables behind the paper are committed;
+# regenerated figures and temporary files are not
+data/figures/
+data/figures.zip
 *.parquet.tmp
 
 # Python
